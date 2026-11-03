@@ -109,6 +109,23 @@ class CandidateProfileOut(CandidateProfileUpdate):
     updated_at: datetime | None = None
 
 
+class CVReviewCriterion(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    score: float = Field(ge=0, le=100)
+    evidence: str = Field(max_length=1200)
+
+
+class CVReviewOut(BaseModel):
+    overall_score: float = Field(ge=0, le=100)
+    match_level: str = Field(min_length=1, max_length=40)
+    summary: str = Field(min_length=1, max_length=1500)
+    criteria: list[CVReviewCriterion] = Field(min_length=1, max_length=8)
+    strengths: list[str] = Field(max_length=6)
+    gaps: list[str] = Field(max_length=6)
+    recommendations: list[str] = Field(max_length=8)
+    interview_questions: list[str] = Field(max_length=6)
+
+
 class JobDescriptionCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     company: str = Field(default="", max_length=255)

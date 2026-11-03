@@ -8,7 +8,7 @@ import secrets
 import urllib.error
 import urllib.request
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
@@ -41,6 +41,7 @@ from app.schemas import (
     AuthOut,
     CandidateProfileOut,
     CandidateProfileUpdate,
+    CVReviewOut,
     FinalReportOut,
     GoogleLoginIn,
     JobDescriptionCreate,
@@ -55,9 +56,12 @@ from app.schemas import (
     UserOut,
 )
 from app.services.evaluation import evaluate_answer
+from app.services.cv_parser import CVFileError, MAX_CV_FILE_BYTES, extract_cv_text
 from app.services.gemini import (
+    GeminiCVAnalysisError,
     GeminiQuestionGenerationError,
     evaluate_answer_with_gemini,
+    evaluate_cv_with_gemini,
     generate_interview_questions_with_gemini,
     gemini_enabled,
 )
@@ -295,6 +299,40 @@ def update_profile(
         experience_summary=profile.experience_summary,
         updated_at=profile.updated_at,
     )
+
+
+@app.post("/api/cv/evaluate", response_model=CVReviewOut)
+def evaluate_candidate_cv(
+    response: Response,
+    cv_file: UploadFile = File(...),
+    position: str = Form(min_length=1, max_length=255),
+    job_description: str = Form(default="", max_length=12000),
+    _user: User = Depends(current_user),
+):
+    response.headers["Cache-Control"] = "no-store"
+    if not gemini_enabled():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Gemini chưa được cấu hình trên máy chủ.")
+
+    content = cv_file.file.read(MAX_CV_FILE_BYTES + 1)
+    if len(content) > MAX_CV_FILE_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Tệp CV vượt quá dung lượng tối đa 10 MB.")
+    try:
+        cv_text = extract_cv_text(cv_file.filename or "", content)
+    except CVFileError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+    try:
+        # Neither the uploaded file nor extracted CV text is persisted by this endpoint.
+        return evaluate_cv_with_gemini(
+            cv_text=cv_text,
+            position=position.strip(),
+            job_description=job_description.strip(),
+        )
+    except GeminiCVAnalysisError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Gemini hiện không thể đánh giá CV. Hãy thử lại sau.",
+        ) from exc
 
 
 @app.get("/api/job-descriptions", response_model=list[JobDescriptionOut])

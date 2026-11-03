@@ -103,6 +103,23 @@ export interface CandidateProfile {
   updated_at: string | null;
 }
 
+export interface CVReviewCriterion {
+  name: string;
+  score: number;
+  evidence: string;
+}
+
+export interface CVReview {
+  overall_score: number;
+  match_level: string;
+  summary: string;
+  criteria: CVReviewCriterion[];
+  strengths: string[];
+  gaps: string[];
+  recommendations: string[];
+  interview_questions: string[];
+}
+
 export interface JobDescription {
   id: number;
   title: string;

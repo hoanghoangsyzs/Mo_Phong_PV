@@ -1679,3 +1679,151 @@ th {
 .auth-form > small {
   color: var(--muted);
 }
+
+.cv-review-form,
+.cv-review-result {
+  margin-top: 20px;
+}
+
+.cv-review-form > .section-title {
+  margin-bottom: 12px;
+}
+
+.cv-file-input {
+  height: auto;
+  min-height: 46px;
+  padding: 8px;
+  color: var(--muted);
+}
+
+.cv-file-input::file-selector-button {
+  min-height: 30px;
+  margin-right: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #1b1d29;
+  color: var(--text);
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.cv-file-name {
+  margin-top: -2px;
+  overflow-wrap: anywhere;
+}
+
+.cv-privacy-note {
+  margin: 12px 0;
+  border-left: 3px solid var(--blue);
+  padding-left: 12px;
+}
+
+.cv-review-result {
+  padding: 22px;
+}
+
+.cv-review-summary {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.65fr) 1.35fr;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+}
+
+.cv-review-summary h3 {
+  margin: 5px 0 0;
+  color: #c5b9ff;
+}
+
+.cv-review-summary > p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.cv-review-result h4 {
+  margin: 8px 0 12px;
+}
+
+.cv-criteria-list {
+  display: grid;
+  gap: 12px;
+}
+
+.cv-criterion {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(11, 12, 18, 0.55);
+  padding: 13px 14px;
+}
+
+.cv-criterion-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cv-criterion-heading b {
+  color: #c5b9ff;
+  white-space: nowrap;
+}
+
+.cv-score-track {
+  height: 6px;
+  margin: 9px 0;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #282a38;
+}
+
+.cv-score-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6257ff, #a779ff);
+}
+
+.cv-criterion p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.cv-review-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.cv-review-list {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 15px;
+}
+
+.cv-review-list h4 {
+  margin-top: 2px;
+}
+
+.cv-review-list ul {
+  margin: 0;
+  padding-left: 19px;
+  color: var(--muted);
+}
+
+.cv-review-list li + li {
+  margin-top: 7px;
+}
+
+@media (max-width: 640px) {
+  .cv-review-summary,
+  .cv-review-columns {
+    grid-template-columns: 1fr;
+  }
+  .cv-review-result {
+    padding: 16px;
+  }
+}

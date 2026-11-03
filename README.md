@@ -114,6 +114,12 @@ Khi Gemini không khả dụng hoặc quá thời gian giới hạn, phiên vẫ
 
 Các trang Hồ sơ ứng viên, Mô tả công việc và Câu trả lời đã chuẩn bị lưu dữ liệu theo tài khoản trong database backend. User chỉ truy cập được dữ liệu của chính mình.
 
+### Đánh giá CV bằng Gemini
+
+Trong trang Hồ sơ ứng viên, tải CV dạng PDF, DOCX hoặc TXT (tối đa 10 MB), nhập vị trí mục tiêu và có thể dán mô tả công việc để Gemini đối chiếu. Kết quả gồm điểm phù hợp tham khảo, bằng chứng theo tiêu chí, điểm mạnh, khoảng trống, gợi ý chỉnh sửa và câu hỏi phỏng vấn nên chuẩn bị. PDF scan/ảnh chưa có OCR; hãy OCR trước hoặc tải bản DOCX/TXT có thể chọn văn bản.
+
+Endpoint `POST /api/cv/evaluate` yêu cầu đăng nhập. Backend trích xuất văn bản tạm thời, gửi nội dung tới Gemini và không lưu file hay văn bản CV vào database hoặc hồ sơ. Hãy chỉ tải CV mà bạn có quyền xử lý và cân nhắc bỏ thông tin cá nhân không cần thiết. Điểm số là gợi ý hỗ trợ cải thiện hồ sơ, không phải quyết định tuyển dụng.
+
 ## Chấm điểm và quyền riêng tư
 
-Điểm số là ước lượng để luyện tập, tính từ transcript theo trọng tâm (28%), mạch lạc (22%), trôi chảy (20%), từ khóa (15%), STAR (10%) và diễn đạt (5%). Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm số. Ứng dụng không phân tích cảm xúc hoặc danh tính qua camera, không lưu file âm thanh/video. Transcript được lưu trong database và có thể được gửi tới Gemini để tạo phản hồi; nhận dạng giọng nói được cung cấp bởi trình duyệt; nếu bật ElevenLabs, văn bản cần đọc được gửi tới dịch vụ đó để tạo âm thanh.
+Điểm phỏng vấn là ước lượng để luyện tập, tính từ transcript theo trọng tâm (28%), mạch lạc (22%), trôi chảy (20%), từ khóa (15%), STAR (10%) và diễn đạt (5%). Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm phỏng vấn. Đánh giá CV gửi văn bản CV tới Gemini nhưng không lưu file hay văn bản CV trong ứng dụng. Ứng dụng không phân tích cảm xúc hoặc danh tính qua camera, không lưu file âm thanh/video. Transcript được lưu trong database và có thể được gửi tới Gemini để tạo phản hồi; nhận dạng giọng nói được cung cấp bởi trình duyệt; nếu bật ElevenLabs, văn bản cần đọc được gửi tới dịch vụ đó để tạo âm thanh.

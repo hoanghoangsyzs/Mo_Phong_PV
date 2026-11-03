@@ -1,6 +1,7 @@
 import type {
   AuthResponse,
   CandidateProfile,
+  CVReview,
   DashboardStatistics,
   EvaluateResult,
   FinalReport,
@@ -96,6 +97,18 @@ function formatApiError(body: string, status: number): string {
       "The account or administrator bootstrap was already created": "Tài khoản hoặc quyền quản trị đã được tạo trước đó.",
       "Job description not found": "Không tìm thấy mô tả công việc.",
       "Prepared answer not found": "Không tìm thấy câu trả lời đã lưu.",
+      "Gemini chưa được cấu hình trên máy chủ.": "Máy chủ chưa cấu hình Gemini để đánh giá CV.",
+      "Gemini hiện không thể đánh giá CV. Hãy thử lại sau.": "Gemini hiện không phản hồi. Hãy thử đánh giá CV lại sau.",
+      "Chỉ hỗ trợ CV định dạng PDF, DOCX hoặc TXT.": "Chỉ tải lên CV dạng PDF, DOCX hoặc TXT.",
+      "Tệp CV đang trống.": "Tệp CV đang trống.",
+      "Tệp CV vượt quá dung lượng tối đa 10 MB.": "CV không được vượt quá 10 MB.",
+      "Không trích xuất được đủ văn bản. PDF scan/ảnh cần OCR trước khi tải lên.": "Không trích được chữ từ CV. Nếu là PDF scan/ảnh, hãy chạy OCR hoặc tải lên DOCX/TXT.",
+      "PDF đang được bảo vệ bằng mật khẩu. Hãy tải lên bản không khóa.": "PDF đang khóa bằng mật khẩu. Hãy tải lên bản không khóa.",
+      "CV PDF không được vượt quá 30 trang.": "CV PDF không được dài quá 30 trang.",
+      "Tệp DOCX không có nội dung tài liệu hợp lệ.": "Tệp DOCX không có nội dung hợp lệ.",
+      "Nội dung DOCX vượt giới hạn xử lý.": "Nội dung DOCX vượt giới hạn xử lý.",
+      "Tệp TXT cần được lưu bằng mã hóa UTF-8.": "Hãy lưu tệp TXT bằng mã hóa UTF-8 rồi thử lại.",
+      "Không đọc được tệp CV. Hãy kiểm tra tệp hoặc thử xuất lại thành PDF/DOCX.": "Không đọc được tệp CV. Hãy thử xuất lại thành PDF hoặc DOCX.",
       "Gemini API đang tạm thời không khả dụng hoặc phản hồi quá chậm. Vui lòng thử lại sau; nếu vẫn lỗi, kiểm tra Render Logs.": "Gemini hiện không phản hồi được. Hãy thử lại sau; nếu lỗi tiếp diễn, kiểm tra Render Logs.",
     };
     if (known[detail]) return known[detail];
@@ -160,6 +173,18 @@ export async function saveProfile(body: Pick<CandidateProfile, "target_position"
     method: "PUT",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
+  }));
+}
+
+export async function evaluateCV(file: File, position: string, jobDescription: string): Promise<CVReview> {
+  const body = new FormData();
+  body.append("cv_file", file);
+  body.append("position", position);
+  body.append("job_description", jobDescription);
+  return json(await fetch(`${BASE}/cv/evaluate`, {
+    method: "POST",
+    headers: authHeaders(),
+    body,
   }));
 }
 

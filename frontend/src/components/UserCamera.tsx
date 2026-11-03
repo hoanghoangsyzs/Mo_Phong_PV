@@ -66,10 +66,8 @@ export function UserCamera({
 
   const toggleMic = async () => {
     if (onToggleRecording && canRecord) {
-      if (!recordingActive) {
-        const ok = micEnabled || await startMicPermission();
-        if (!ok) return;
-      }
+      // SpeechRecognition handles its own microphone permission. Starting it
+      // directly keeps this a one-click action and avoids a second audio stream.
       onToggleRecording();
       return;
     }
@@ -84,7 +82,7 @@ export function UserCamera({
   }, []);
 
   useEffect(() => {
-    if (recordingActive) setMicEnabled(true);
+    setMicEnabled(recordingActive);
   }, [recordingActive]);
 
   useEffect(() => {
@@ -93,11 +91,10 @@ export function UserCamera({
     }
   }, [enabled]);
 
-  const micLabel = recordingActive ? "Đang ghi âm" : micEnabled ? "Micro bật" : "Bật micro";
   const micTitle = recordingActive
     ? "Dừng ghi âm và kiểm tra transcript"
     : canRecord
-      ? "Bắt đầu chuyển giọng nói thành text"
+      ? "Bấm để bắt đầu ghi âm câu trả lời"
       : micEnabled ? "Tắt micro" : "Bật micro";
 
   return (
@@ -118,12 +115,16 @@ export function UserCamera({
         </button>
         <button
           type="button"
-          className={`media-toggle ${micEnabled || recordingActive ? "media-toggle--on" : ""}`}
+          className={`media-toggle media-toggle--mic${recordingActive ? " media-toggle--recording" : micEnabled ? " media-toggle--on" : ""}`}
           onClick={toggleMic}
           aria-label={micTitle}
           title={micTitle}
+          aria-pressed={canRecord ? recordingActive : micEnabled}
         >
-          {micLabel}
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="9" y="2.5" width="6" height="12" rx="3" />
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
+          </svg>
         </button>
       </div>
 

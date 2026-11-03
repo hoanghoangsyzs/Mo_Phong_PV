@@ -1327,6 +1327,32 @@ th {
   color: #80f5b5;
 }
 
+.media-toggle--mic {
+  display: grid;
+  width: 38px;
+  min-height: 38px;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.media-toggle--mic svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.media-toggle--recording {
+  border-color: rgba(255, 85, 103, 0.75);
+  background: rgba(139, 31, 48, 0.88);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 85, 103, 0.14);
+}
+
 .behavior-meter {
   position: absolute;
   left: 12px;

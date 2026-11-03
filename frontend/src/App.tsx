@@ -609,8 +609,11 @@ export default function App() {
   };
 
   const startAnswer = () => {
-    if (useFallback) { setPhase("REVIEW_TRANSCRIPT"); return; }
+    // Pressing the microphone explicitly switches from text fallback to voice.
+    setUseFallback(false);
+    setFallbackText("");
     setTranscript("");
+    setError(null);
     setPhase("RECORDING");
     stopListenRef.current = speech.startListening(
       (text) => setTranscript(text),
@@ -675,12 +678,6 @@ export default function App() {
     }
   };
 
-  const reRecord = () => {
-    setTranscript("");
-    setFallbackText("");
-    setPhase("WAITING_ANSWER");
-  };
-
   const renderMockInterview = () => (
     <section className="mock-page">
       {!session && (
@@ -727,15 +724,15 @@ export default function App() {
               <span style={{ width: question ? `${((questionIndex + 1) / question.total) * 100}%` : "0%" }} />
             </div>
           </div>
-          {phase !== "FINAL_REPORT" && <><div className="video-grid"><section className="call-card"><span className="pill pill--blue">AI HOST</span><Avatar mode={avatarMode()} /><div className="participant-label"><strong>AI Interviewer</strong><small>{phase === "AI_ASKING" ? "Đang đặt câu hỏi" : phase === "RECORDING" ? "Đang lắng nghe" : "Người phỏng vấn AI"}</small></div></section><UserCamera statusLabel="Ứng viên" recordingActive={phase === "RECORDING"} canRecord={phase === "WAITING_ANSWER" || phase === "RECORDING"} onToggleRecording={phase === "RECORDING" ? stopRecording : startAnswer} /></div><p className="privacy-note">Micro chỉ dùng để nhận diện câu trả lời; camera không bắt buộc.</p></>}
+          {phase !== "FINAL_REPORT" && <><div className="video-grid"><section className="call-card"><span className="pill pill--blue">AI HOST</span><Avatar mode={avatarMode()} /><div className="participant-label"><strong>AI Interviewer</strong><small>{phase === "AI_ASKING" ? "Đang đặt câu hỏi" : phase === "RECORDING" ? "Đang lắng nghe" : "Người phỏng vấn AI"}</small></div></section><UserCamera statusLabel="Ứng viên" recordingActive={phase === "RECORDING"} canRecord={phase === "WAITING_ANSWER" || phase === "RECORDING" || phase === "REVIEW_TRANSCRIPT"} onToggleRecording={phase === "RECORDING" ? stopRecording : startAnswer} /></div><p className="privacy-note">Micro chỉ dùng để nhận diện câu trả lời; camera không bắt buộc.</p></>}
           <div className="interview-main">
             {phase !== "FINAL_REPORT" && question && <><div className="question-meta"><p className="meta">CÂU {questionIndex + 1} / {question.total}</p><span>{question.group}</span></div><section className="question-stage question-stage--live"><div className="panel-heading"><span className="pill pill--blue">AI INTERVIEWER</span><button type="button" className="question-replay" onClick={replayQuestion} disabled={phase === "EVALUATING"} aria-label="Nghe lại câu hỏi">↻ <span>Nghe lại</span></button></div><h2>{question.text}</h2><p className="question-hint">Bạn có thể chia sẻ cách suy nghĩ, kinh nghiệm và mong muốn của mình. Không cần trả lời theo khuôn mẫu.</p></section></>}
-            {phase === "WAITING_ANSWER" && <div className="answer-prompt"><span className="answer-prompt__dot" /><div><strong>Đến lượt bạn</strong><p>Nhấn nút micro để trả lời bằng giọng nói, hoặc chọn nhập câu trả lời.</p></div></div>}
+            {phase === "WAITING_ANSWER" && <div className="answer-prompt"><span className="answer-prompt__dot" /><div><strong>Đến lượt bạn</strong><p>Nhấn biểu tượng micro trên khung hình để bắt đầu trả lời.</p></div></div>}
             {phase === "RECORDING" && <div className="card transcript-card"><div className="answer-live-heading"><h3>Đang lắng nghe câu trả lời</h3><span className="recording-indicator">ĐANG GHI ÂM</span></div><p className="transcript transcript--live">{transcript || "Hãy bắt đầu nói, nội dung sẽ xuất hiện tại đây..."}</p></div>}
-            {phase === "REVIEW_TRANSCRIPT" && <div className="card transcript-card"><h3>Transcript — kiểm tra trước khi gửi</h3>{useFallback ? <textarea rows={5} value={fallbackText} onChange={(e) => setFallbackText(e.target.value)} placeholder="Nhập câu trả lời nếu micro/STT không hoạt động" /> : <p className="transcript">{transcript || "(Chưa có nội dung — hãy ghi âm lại)"}</p>}<label className="checkbox"><input type="checkbox" checked={useFallback} onChange={(e) => setUseFallback(e.target.checked)} />Dùng nhập text (fallback)</label></div>}
+            {phase === "REVIEW_TRANSCRIPT" && <div className="card transcript-card"><h3>Transcript — kiểm tra trước khi gửi</h3>{useFallback ? <><p className="muted">Nhận diện giọng nói chưa hoạt động. Bạn có thể nhập câu trả lời ở đây hoặc nhấn biểu tượng micro để thử lại.</p><textarea rows={5} value={fallbackText} onChange={(e) => setFallbackText(e.target.value)} placeholder="Nhập câu trả lời của bạn" /></> : <><p className="transcript">{transcript || "(Chưa có nội dung — nhấn biểu tượng micro để ghi âm lại)"}</p><button type="button" className="btn secondary" onClick={() => { setFallbackText(transcript); setUseFallback(true); }}>Sửa hoặc nhập bằng bàn phím</button></>}</div>}
             {lastFeedback && phase !== "FINAL_REPORT" && phase !== "AI_ASKING" && <p className="feedback-hint"><small>Nhận xét vừa rồi: {lastFeedback}</small></p>}
             {error && <p className="error">{error}</p>}
-            {phase !== "FINAL_REPORT" && <div className="control-panel">{phase === "WAITING_ANSWER" && <><button type="button" className="btn primary" onClick={startAnswer} disabled={loading}>Bắt đầu trả lời</button><button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button></>}{phase === "REVIEW_TRANSCRIPT" && <button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button>}{phase === "RECORDING" && <button type="button" className="btn danger" onClick={stopRecording}>Dừng ghi âm</button>}{phase === "REVIEW_TRANSCRIPT" && <><button type="button" className="btn secondary" onClick={reRecord}>Ghi âm lại</button><button type="button" className="btn primary" onClick={confirmAnswer} disabled={loading}>Xác nhận câu trả lời</button></>}</div>}
+            {phase !== "FINAL_REPORT" && <div className="control-panel">{(phase === "WAITING_ANSWER" || phase === "REVIEW_TRANSCRIPT") && <button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button>}{phase === "REVIEW_TRANSCRIPT" && <button type="button" className="btn primary" onClick={confirmAnswer} disabled={loading}>Xác nhận câu trả lời</button>}</div>}
             {phase === "FINAL_REPORT" && report && <FinalReportView sessionId={session.id} report={report} />}
           </div>
           {!speech.ttsSupported && <p className="warn">Không có dịch vụ đọc tiếng nói khả dụng — câu hỏi vẫn hiển thị bằng chữ.</p>}

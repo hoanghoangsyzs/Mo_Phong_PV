@@ -1,7 +1,10 @@
 import csv
+import html
 import io
 import json
+import logging
 import os
+import secrets
 import urllib.error
 import urllib.request
 
@@ -10,27 +13,41 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, inspect, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import (
     admin_user,
     create_access_token,
-    decode_access_token,
     current_user,
     hash_password,
     verify_google_id_token,
     verify_password,
 )
 from app.database import Base, engine, get_db
-from app.models import InterviewAnswer, InterviewSession, User
+from app.models import (
+    AdminBootstrapClaim,
+    CandidateProfile,
+    InterviewAnswer,
+    InterviewSession,
+    JobDescription,
+    PreparedAnswer,
+    User,
+)
 from app.questions import get_questions_for_position
 from app.schemas import (
     AnswerEvaluateOut,
     AnswerSubmit,
     AuthOut,
+    CandidateProfileOut,
+    CandidateProfileUpdate,
     FinalReportOut,
     GoogleLoginIn,
+    JobDescriptionCreate,
+    JobDescriptionOut,
     LoginIn,
+    PreparedAnswerCreate,
+    PreparedAnswerOut,
     QuestionOut,
     RegisterIn,
     SessionCreate,
@@ -54,6 +71,7 @@ def ensure_schema():
         columns = {column["name"] for column in inspector.get_columns("interview_sessions")}
         additions = {
             "user_id": "INTEGER",
+            "job_description": "TEXT",
             "questions_json": "TEXT",
             "question_source": "VARCHAR(32) DEFAULT 'question_bank'",
         }
@@ -84,6 +102,7 @@ def ensure_schema():
 ensure_schema()
 
 app = FastAPI(title="He Thong Mo Phong Phong Van", version="1.0.0")
+logger = logging.getLogger(__name__)
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
@@ -165,16 +184,39 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Email already registered")
-    is_first_user = (db.query(func.count(User.id)).scalar() or 0) == 0
+    supplied_bootstrap_token = (body.admin_bootstrap_token or "").strip()
+    expected_bootstrap_token = os.getenv("ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    claim_admin = False
+    if supplied_bootstrap_token:
+        if not expected_bootstrap_token or not secrets.compare_digest(
+            supplied_bootstrap_token, expected_bootstrap_token
+        ):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid admin bootstrap token")
+        has_admin = db.query(User.id).filter(User.role == "admin").first() is not None
+        has_claim = db.get(AdminBootstrapClaim, 1) is not None
+        if has_admin or has_claim:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Admin bootstrap has already been used")
+        claim_admin = True
+
     user = User(
         name=body.name.strip(),
         email=email,
         password_hash=hash_password(body.password),
-        role="admin" if is_first_user else "user",
+        role="admin" if claim_admin else "user",
         provider="local",
     )
     db.add(user)
-    db.commit()
+    try:
+        db.flush()
+        if claim_admin:
+            db.add(AdminBootstrapClaim(id=1, user_id=user.id))
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The account or administrator bootstrap was already created",
+        ) from exc
     db.refresh(user)
     return AuthOut(access_token=create_access_token(user), user=user)
 
@@ -196,12 +238,11 @@ def google_login(body: GoogleLoginIn, db: Session = Depends(get_db)):
     email = profile["email"].strip().lower()
     user = db.query(User).filter(User.email == email).first()
     if not user:
-        is_first_user = (db.query(func.count(User.id)).scalar() or 0) == 0
         user = User(
             name=profile.get("name") or email.split("@", 1)[0],
             email=email,
             password_hash=None,
-            role="admin" if is_first_user else "user",
+            role="user",
             provider="google",
             google_sub=profile.get("sub"),
         )
@@ -216,6 +257,170 @@ def google_login(body: GoogleLoginIn, db: Session = Depends(get_db)):
 @app.get("/api/auth/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return user
+
+
+@app.get("/api/profile", response_model=CandidateProfileOut)
+def get_profile(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    profile = db.get(CandidateProfile, user.id)
+    return CandidateProfileOut(
+        name=user.name,
+        email=user.email,
+        target_position=profile.target_position if profile else "",
+        skills_text=profile.skills_text if profile else "",
+        experience_summary=profile.experience_summary if profile else "",
+        updated_at=profile.updated_at if profile else None,
+    )
+
+
+@app.put("/api/profile", response_model=CandidateProfileOut)
+def update_profile(
+    body: CandidateProfileUpdate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.get(CandidateProfile, user.id)
+    if profile is None:
+        profile = CandidateProfile(user_id=user.id)
+        db.add(profile)
+    profile.target_position = body.target_position.strip()
+    profile.skills_text = body.skills_text.strip()
+    profile.experience_summary = body.experience_summary.strip()
+    db.commit()
+    db.refresh(profile)
+    return CandidateProfileOut(
+        name=user.name,
+        email=user.email,
+        target_position=profile.target_position,
+        skills_text=profile.skills_text,
+        experience_summary=profile.experience_summary,
+        updated_at=profile.updated_at,
+    )
+
+
+@app.get("/api/job-descriptions", response_model=list[JobDescriptionOut])
+def list_job_descriptions(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(JobDescription)
+        .filter(JobDescription.user_id == user.id)
+        .order_by(JobDescription.created_at.desc(), JobDescription.id.desc())
+        .all()
+    )
+
+
+@app.post("/api/job-descriptions", response_model=JobDescriptionOut, status_code=201)
+def create_job_description(
+    body: JobDescriptionCreate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = JobDescription(
+        user_id=user.id,
+        title=body.title.strip(),
+        company=body.company.strip(),
+        description=body.description.strip(),
+        requirements=body.requirements.strip(),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@app.put("/api/job-descriptions/{item_id}", response_model=JobDescriptionOut)
+def update_job_description(
+    item_id: int,
+    body: JobDescriptionCreate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(JobDescription).filter(
+        JobDescription.id == item_id, JobDescription.user_id == user.id
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Job description not found")
+    item.title = body.title.strip()
+    item.company = body.company.strip()
+    item.description = body.description.strip()
+    item.requirements = body.requirements.strip()
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@app.delete("/api/job-descriptions/{item_id}", status_code=204)
+def delete_job_description(
+    item_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(JobDescription).filter(
+        JobDescription.id == item_id, JobDescription.user_id == user.id
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Job description not found")
+    db.delete(item)
+    db.commit()
+
+
+@app.get("/api/prepared-answers", response_model=list[PreparedAnswerOut])
+def list_prepared_answers(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(PreparedAnswer)
+        .filter(PreparedAnswer.user_id == user.id)
+        .order_by(PreparedAnswer.updated_at.desc(), PreparedAnswer.id.desc())
+        .all()
+    )
+
+
+@app.post("/api/prepared-answers", response_model=PreparedAnswerOut, status_code=201)
+def create_prepared_answer(
+    body: PreparedAnswerCreate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = PreparedAnswer(
+        user_id=user.id,
+        question=body.question.strip(),
+        answer=body.answer.strip(),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@app.put("/api/prepared-answers/{item_id}", response_model=PreparedAnswerOut)
+def update_prepared_answer(
+    item_id: int,
+    body: PreparedAnswerCreate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(PreparedAnswer).filter(
+        PreparedAnswer.id == item_id, PreparedAnswer.user_id == user.id
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Prepared answer not found")
+    item.question = body.question.strip()
+    item.answer = body.answer.strip()
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@app.delete("/api/prepared-answers/{item_id}", status_code=204)
+def delete_prepared_answer(
+    item_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(PreparedAnswer).filter(
+        PreparedAnswer.id == item_id, PreparedAnswer.user_id == user.id
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Prepared answer not found")
+    db.delete(item)
+    db.commit()
 
 
 @app.get("/api/admin/users", response_model=list[UserOut])
@@ -288,14 +493,23 @@ def get_statistics(user: User = Depends(current_user), db: Session = Depends(get
 
 @app.post("/api/sessions", response_model=SessionOut)
 def create_session(body: SessionCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    generation_failed = False
     try:
-        questions = generate_interview_questions_with_gemini(body.position, body.level)
+        questions = generate_interview_questions_with_gemini(
+            body.position,
+            body.level,
+            job_description=body.job_description,
+        )
     except GeminiQuestionGenerationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Gemini API đang tạm thời không khả dụng hoặc phản hồi quá chậm. Vui lòng thử lại sau; nếu vẫn lỗi, kiểm tra Render Logs.",
-        ) from exc
-    question_source = "gemini" if questions else "question_bank"
+        logger.warning("Gemini question generation failed; starting with question bank (%s)", type(exc).__name__)
+        questions = None
+        generation_failed = True
+    if questions:
+        question_source = "gemini"
+    elif generation_failed:
+        question_source = "question_bank_fallback"
+    else:
+        question_source = "question_bank"
     if questions is None:
         questions = get_questions_for_position(body.position)
     session = InterviewSession(
@@ -303,6 +517,7 @@ def create_session(body: SessionCreate, user: User = Depends(current_user), db: 
         candidate_name=body.candidate_name,
         position=body.position,
         level=body.level,
+        job_description=body.job_description.strip() or None,
         questions_json=json.dumps(questions, ensure_ascii=False),
         question_source=question_source,
         total_questions=len(questions),
@@ -437,13 +652,12 @@ def get_report(session_id: int, user: User = Depends(current_user), db: Session 
 
 
 @app.get("/api/sessions/{session_id}/export")
-def export_report(session_id: int, format: str = "json", token: str | None = None, db: Session = Depends(get_db)):
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing token")
-    payload = decode_access_token(token)
-    user = db.get(User, int(payload["sub"]))
-    if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+def export_report(
+    session_id: int,
+    format: str = "json",
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     session = db.get(InterviewSession, session_id)
     assert_session_access(session, user)
     if not session.final_report_json:
@@ -464,11 +678,17 @@ def export_report(session_id: int, format: str = "json", token: str | None = Non
             "STT", "Nhom", "Cau hoi", "Tom tat tra loi", "Diem noi dung", "Diem tu khoa",
             "Diem cau truc", "Diem STAR", "Mach lac", "Troi chay", "Trong tam", "Cam xuc", "Diem cau", "Nhan xet",
         ])
+
+        def csv_cell(value):
+            if isinstance(value, str) and value[:1] in {"=", "+", "-", "@", "\t", "\r"}:
+                return "'" + value
+            return value
+
         for row in report.get("per_question", []):
             writer.writerow([
-                row["stt"], row["group"], row["question"], row["answer_summary"],
+                row["stt"], csv_cell(row["group"]), csv_cell(row["question"]), csv_cell(row["answer_summary"]),
                 row["content_score"], row["keyword_score"], row["structure_score"],
-                row["star_score"], row.get("coherence_score", 0), row.get("fluency_score", 0), row.get("focus_score", 0), row.get("emotional_clarity_score", 0), row["question_score"], row["short_feedback"],
+                row["star_score"], row.get("coherence_score", 0), row.get("fluency_score", 0), row.get("focus_score", 0), row.get("emotional_clarity_score", 0), row["question_score"], csv_cell(row["short_feedback"]),
             ])
         return StreamingResponse(
             iter([output.getvalue()]),
@@ -487,23 +707,26 @@ def export_report(session_id: int, format: str = "json", token: str | None = Non
 
 
 def _render_html_report(report: dict, session_id: int) -> str:
+    def safe(value: object) -> str:
+        return html.escape("" if value is None else str(value), quote=True)
+
     info = report["session_info"]
     ov = report["overview"]
     rows = ""
     for r in report.get("per_question", []):
         rows += f"""<tr>
-          <td>{r['stt']}</td><td>{r['group']}</td><td>{r['question']}</td>
-          <td>{r['answer_summary']}</td><td>{r['content_score']}</td><td>{r['keyword_score']}</td>
-          <td>{r['structure_score']}</td><td>{r['star_score']}</td><td>{r['question_score']}</td>
-          <td>{r['short_feedback']}</td></tr>"""
+          <td>{safe(r.get('stt'))}</td><td>{safe(r.get('group'))}</td><td>{safe(r.get('question'))}</td>
+          <td>{safe(r.get('answer_summary'))}</td><td>{safe(r.get('content_score'))}</td><td>{safe(r.get('keyword_score'))}</td>
+          <td>{safe(r.get('structure_score'))}</td><td>{safe(r.get('star_score'))}</td><td>{safe(r.get('question_score'))}</td>
+          <td>{safe(r.get('short_feedback'))}</td></tr>"""
     return f"""<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/>
     <title>Bao cao phong van #{session_id}</title>
     <style>body{{font-family:Segoe UI,sans-serif;margin:2rem}}table{{border-collapse:collapse;width:100%}}
     th,td{{border:1px solid #ccc;padding:8px;font-size:14px}}th{{background:#f0f4f8}}</style></head>
     <body><h1>Báo cáo phỏng vấn</h1>
-    <p><b>{info['candidate_name']}</b> — {info['position']} ({info['level']})</p>
-    <p>Điểm: <b>{ov['total_score']}/100</b> — {ov['grade_label']}</p>
-    <p>{ov['overall_comment']}</p>
+    <p><b>{safe(info.get('candidate_name'))}</b> — {safe(info.get('position'))} ({safe(info.get('level'))})</p>
+    <p>Điểm: <b>{safe(ov.get('total_score'))}/100</b> — {safe(ov.get('grade_label'))}</p>
+    <p>{safe(ov.get('overall_comment'))}</p>
     <h2>Chi tiết từng câu</h2><table><tr>
     <th>STT</th><th>Nhóm</th><th>Câu hỏi</th><th>Tóm tắt</th>
     <th>Nội dung</th><th>Từ khóa</th><th>Cấu trúc</th><th>STAR</th><th>Điểm</th><th>Nhận xét</th></tr>{rows}</table></body></html>"""

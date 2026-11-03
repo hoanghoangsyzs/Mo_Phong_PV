@@ -1619,3 +1619,37 @@ th {
   .question-meta { align-items: flex-start; flex-direction: column; gap: 3px; }
   .question-replay span { display: none; }
 }
+
+.job-description-form,
+.job-description-item,
+.prepared-answer-list .answer-card {
+  margin-bottom: 18px;
+}
+
+.job-description-item .section-title {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.job-description-item p,
+.prepared-answer-text {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.success-message {
+  color: var(--green);
+}
+
+.scoring-disclosure {
+  border-left: 3px solid var(--blue);
+  padding: 10px 14px;
+  color: var(--muted);
+  background: rgba(105, 168, 255, 0.08);
+  font-size: 0.92rem;
+}
+
+.auth-form > small {
+  color: var(--muted);
+}

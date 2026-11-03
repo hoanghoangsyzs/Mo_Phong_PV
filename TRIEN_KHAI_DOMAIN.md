@@ -53,6 +53,7 @@ Thiết lập các biến môi trường trong dashboard của dịch vụ backe
 
 - `APP_ENV=production`
 - `APP_SECRET_KEY` — chuỗi ngẫu nhiên bí mật dài ít nhất 32 ký tự
+- `ADMIN_BOOTSTRAP_TOKEN` — mã ngẫu nhiên dài, chỉ dùng một lần để tạo admin đầu tiên
 - `DATABASE_URL` — URL MySQL từ bước 1
 - `CORS_ORIGINS=https://<tài-khoản>.github.io` — origin trang Pages, không thêm đường dẫn repository và không có dấu `/` cuối
 - `GOOGLE_CLIENT_ID` — chỉ khi bật đăng nhập Google
@@ -91,7 +92,7 @@ GitHub Pages có thể dùng địa chỉ miễn phí `https://<tài-khoản>.gi
 3. Mở một phiên phỏng vấn, lưu câu trả lời, tải báo cáo, rồi khởi động lại backend và kiểm tra dữ liệu còn nguyên trong MySQL.
 4. Thử microphone trên Chrome/Edge; quyền camera/micro hoạt động trên HTTPS.
 
-**Phân quyền:** hiện tại tài khoản đăng ký đầu tiên có vai trò `admin`. Hãy tự đăng ký tài khoản đầu tiên ngay sau khi mở backend công khai; các tài khoản tiếp theo là `user`.
+**Phân quyền:** tài khoản đăng ký mới có vai trò `user`. Trước khi mở ứng dụng, đặt `ADMIN_BOOTSTRAP_TOKEN` trong Render; người quản trị nhập mã này ở màn hình đăng ký để tạo admin đầu tiên. Mã chỉ dùng một lần, hãy gỡ biến môi trường sau khi tạo xong. Các tài khoản admin đã có trong database tiếp tục giữ quyền hiện tại.
 
 ## Chạy local vẫn giữ nguyên
 

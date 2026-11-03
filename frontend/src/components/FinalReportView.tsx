@@ -1,5 +1,6 @@
 import type { FinalReport } from "../types";
-import { exportUrl } from "../api/client";
+import { downloadReport } from "../api/client";
+import { useState } from "react";
 
 type Props = {
   sessionId: number;
@@ -11,7 +12,22 @@ function value(row: Record<string, unknown>, key: string, fallback = "--") {
   return raw == null || raw === "" ? fallback : String(raw);
 }
 
+function scaledScore(row: Record<string, unknown>, key: string, fallbackKey?: string) {
+  const raw = row[key] ?? (fallbackKey ? row[fallbackKey] : undefined);
+  if (raw == null || raw === "") return "--";
+  const score = Number(raw);
+  return Number.isFinite(score) ? `${Math.round(score * 5)}/100` : "--";
+}
+
+function skillLabel(label: string) {
+  if (label === "Mạch lạc cảm xúc") return "Mạch lạc lập luận (ước lượng từ transcript)";
+  if (label === "Giọng nói / thời lượng") return "Độ dài câu trả lời (ước lượng)";
+  return label;
+}
+
 export function FinalReportView({ sessionId, report }: Props) {
+  const [exportError, setExportError] = useState("");
+  const [exporting, setExporting] = useState<string | null>(null);
   const info = report.session_info as {
     candidate_name: string;
     position: string;
@@ -21,6 +37,18 @@ export function FinalReportView({ sessionId, report }: Props) {
     total_questions: number;
   };
   const ov = report.overview;
+
+  const handleExport = async (format: "json" | "csv" | "html") => {
+    setExportError("");
+    setExporting(format);
+    try {
+      await downloadReport(sessionId, format);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Không tải được báo cáo.");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <section className="final-report">
@@ -42,6 +70,7 @@ export function FinalReportView({ sessionId, report }: Props) {
         <h3>2. Điểm tổng quan</h3>
         <p className="score-big">{ov.total_score}/100 - <em>{ov.grade_label}</em></p>
         <p>{ov.overall_comment}</p>
+        <p className="scoring-disclosure">Điểm là ước lượng để luyện tập, không phải kết luận tuyển dụng. Điểm số do rubric theo transcript tính: trọng tâm 28%, mạch lạc 22%, trôi chảy 20%, từ khóa 15%, STAR 10%, diễn đạt 5%. Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm số. Các chỉ số này không phân tích cảm xúc hay danh tính.</p>
       </div>
 
       <div className="card">
@@ -57,7 +86,7 @@ export function FinalReportView({ sessionId, report }: Props) {
                 <th>Trọng tâm</th>
                 <th>Mạch lạc</th>
                 <th>Trôi chảy</th>
-                <th>Cảm xúc</th>
+                <th>Diễn đạt</th>
                 <th>Điểm</th>
                 <th>Nhận xét</th>
               </tr>
@@ -69,10 +98,10 @@ export function FinalReportView({ sessionId, report }: Props) {
                   <td>{value(row, "group")}</td>
                   <td>{value(row, "question")}</td>
                   <td>{value(row, "answer_summary")}</td>
-                  <td>{value(row, "focus_score", value(row, "content_score"))}</td>
-                  <td>{value(row, "coherence_score", value(row, "structure_score"))}</td>
-                  <td>{value(row, "fluency_score")}</td>
-                  <td>{value(row, "emotional_clarity_score")}</td>
+                  <td>{scaledScore(row, "focus_score", "content_score")}</td>
+                  <td>{scaledScore(row, "coherence_score", "structure_score")}</td>
+                  <td>{scaledScore(row, "fluency_score")}</td>
+                  <td>{scaledScore(row, "emotional_clarity_score")}</td>
                   <td>{value(row, "question_score")}</td>
                   <td>{value(row, "short_feedback")}</td>
                 </tr>
@@ -87,7 +116,7 @@ export function FinalReportView({ sessionId, report }: Props) {
         <ul>
           {report.skill_analysis.map((s) => (
             <li key={s.skill_group}>
-              <b>{s.skill_group}:</b> {s.score}/100 {s.notes ? <small>- {s.notes}</small> : null}
+              <b>{skillLabel(s.skill_group)}:</b> {s.score}/100 {s.notes ? <small>- {s.notes}</small> : null}
             </li>
           ))}
         </ul>
@@ -122,10 +151,12 @@ export function FinalReportView({ sessionId, report }: Props) {
       <div className="card">
         <h3>9. Xuất báo cáo</h3>
         <div className="btn-row">
-          <a className="btn secondary" href={exportUrl(sessionId, "json")} download>JSON</a>
-          <a className="btn secondary" href={exportUrl(sessionId, "csv")} download>CSV</a>
-          <a className="btn secondary" href={exportUrl(sessionId, "html")} target="_blank" rel="noreferrer">HTML</a>
+          <button className="btn secondary" type="button" onClick={() => handleExport("json")} disabled={exporting !== null}>JSON</button>
+          <button className="btn secondary" type="button" onClick={() => handleExport("csv")} disabled={exporting !== null}>CSV</button>
+          <button className="btn secondary" type="button" onClick={() => handleExport("html")} disabled={exporting !== null}>HTML</button>
         </div>
+        {exporting && <p className="muted">Đang tải báo cáo {exporting.toUpperCase()}...</p>}
+        {exportError && <p className="error">{exportError}</p>}
       </div>
     </section>
   );

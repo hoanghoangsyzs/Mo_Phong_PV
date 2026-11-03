@@ -14,7 +14,7 @@ export interface Session {
   candidate_name: string;
   position: string;
   level: string;
-  question_source?: "gemini" | "question_bank";
+  question_source?: "gemini" | "question_bank" | "question_bank_fallback";
   started_at: string;
   ended_at: string | null;
   total_questions: number;
@@ -92,6 +92,31 @@ export interface User {
   provider: string;
   is_active: boolean;
   created_at: string;
+}
+
+export interface CandidateProfile {
+  name: string;
+  email: string;
+  target_position: string;
+  skills_text: string;
+  experience_summary: string;
+  updated_at: string | null;
+}
+
+export interface JobDescription {
+  id: number;
+  title: string;
+  company: string;
+  description: string;
+  requirements: string;
+  created_at: string;
+}
+
+export interface PreparedAnswer {
+  id: number;
+  question: string;
+  answer: string;
+  updated_at: string;
 }
 
 export interface AuthResponse {

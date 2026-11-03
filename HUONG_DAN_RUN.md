@@ -89,8 +89,9 @@ Không cần API key để chạy; ứng dụng vẫn chấm điểm bằng thu�
 
 ```env
 GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.5-flash
-GEMINI_TIMEOUT_SECONDS=12
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_TIMEOUT_SECONDS=45
+GEMINI_QUESTION_TIMEOUT_SECONDS=20
 ```
 
 Khởi động lại backend. Có thể kiểm tra trạng thái tại `http://127.0.0.1:8000/api/health`.
@@ -98,6 +99,10 @@ Khởi động lại backend. Có thể kiểm tra trạng thái tại `http://1
 ## Dữ liệu
 
 Backend lưu dữ liệu SQLite tại `backend\interview.db`. Hãy sao lưu file này nếu cần giữ dữ liệu khi di chuyển hoặc thay đổi dự án.
+
+### Tài khoản quản trị
+
+Tài khoản đăng ký thông thường có quyền user. Để khởi tạo admin, đặt `ADMIN_BOOTSTRAP_TOKEN` thành một mã ngẫu nhiên dài trong `backend\.env`, rồi nhập mã đó vào trường “Mã khởi tạo quản trị” ở màn hình đăng ký. Mã chỉ sử dụng được một lần; sau khi tạo admin, xóa biến này khỏi `.env`/Render. Không gửi hoặc commit mã này.
 
 ## Xử lý lỗi thường gặp
 

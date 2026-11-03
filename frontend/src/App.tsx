@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   createSession,
   fetchMe,
+  fetchJobDescriptions,
   evaluateAnswer,
   fetchPositions,
   fetchQuestion,
@@ -19,6 +20,9 @@ import {
 } from "./api/client";
 import { Avatar } from "./components/Avatar";
 import { FinalReportView } from "./components/FinalReportView";
+import { JobDescriptionsPage } from "./components/JobDescriptionsPage";
+import { PreparedAnswersPage } from "./components/PreparedAnswersPage";
+import { ResumePage } from "./components/ResumePage";
 import { StatusBadge } from "./components/StatusBadge";
 import { UserCamera } from "./components/UserCamera";
 import { useSpeech } from "./hooks/useSpeech";
@@ -26,6 +30,7 @@ import type {
   DashboardStatistics,
   FinalReport,
   InterviewPhase,
+  JobDescription,
   Question,
   QuestionBank,
   Session,
@@ -50,10 +55,10 @@ type AppShellProps = {
   activePage: Page;
   children: ReactNode;
   onNavigate: (page: Page) => void;
-  title?: string;
+  user: User;
 };
 
-function AppShell({ activePage, children, onNavigate, title = "Mock Interview" }: AppShellProps) {
+function AppShell({ activePage, children, onNavigate, user }: AppShellProps) {
   return (
     <div className="dashboard-shell">
       <aside className="sidebar">
@@ -79,10 +84,10 @@ function AppShell({ activePage, children, onNavigate, title = "Mock Interview" }
         </nav>
 
         <div className="user-card">
-          <div className="user-avatar">U</div>
+          <div className="user-avatar">{user.name.trim().slice(0, 1).toUpperCase() || "U"}</div>
           <div>
-            <strong>{title === "Mock Interview" ? "Ứng viên" : title}</strong>
-            <small>student@demo.local</small>
+            <strong>{user.name}</strong>
+            <small>{user.email}</small>
           </div>
         </div>
       </aside>
@@ -209,102 +214,6 @@ function RecordsPage({ sessions, onOpenReport }: { sessions: Session[]; onOpenRe
   );
 }
 
-function ResumePage() {
-  return (
-    <section className="mock-page">
-      <div className="section-title"><h2>Hồ sơ ứng viên</h2><p>Chuẩn bị profile để phỏng vấn đúng định hướng lập trình viên.</p></div>
-      <div className="grid-2">
-        <div className="card form-card">
-          <label>Họ tên<input placeholder="Nguyễn Văn A" /></label>
-          <label>Vị trí mục tiêu<input placeholder="Backend Developer Intern" /></label>
-          <label>Kỹ năng chính<textarea placeholder="Java, Spring Boot, SQL, REST API, Git" /></label>
-          <button className="btn primary" type="button">Lưu hồ sơ demo</button>
-        </div>
-        <div className="card checklist-card">
-          <h3>Checklist CV lập trình viên</h3>
-          <ul>
-            <li>Có dự án cá nhân hoặc đồ án nổi bật.</li>
-            <li>Mô tả công nghệ, vai trò và kết quả đo được.</li>
-            <li>Nêu rõ GitHub, demo, kỹ năng database/API/testing.</li>
-            <li>Chuẩn bị ví dụ STAR cho các câu hỏi hành vi.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function QuestionBankPage({ bank }: { bank: QuestionBank }) {
-  const roles = Object.keys(bank);
-  const [selectedRole, setSelectedRole] = useState(roles[0] ?? "Backend Developer");
-  const questions = bank[selectedRole] ?? [];
-  useEffect(() => {
-    if (!bank[selectedRole] && roles[0]) setSelectedRole(roles[0]);
-  }, [bank, roles, selectedRole]);
-  return (
-    <section className="mock-page">
-      <div className="section-title"><h2>Job Descriptions & Question Bank</h2><p>Ngân hàng câu hỏi theo vị trí và nhóm kỹ năng CNTT.</p></div>
-      <div className="start-panel compact-panel">
-        <label>Vị trí<select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
-      </div>
-      <div className="question-list">
-        {questions.map((q, idx) => (
-          <article key={`${q.text}-${idx}`} className="question-item">
-            <div className="question-item__meta">
-              <span className="pill pill--blue">{q.group}</span>
-              <span className="pill pill--muted">Độ khó: {q.difficulty ?? "Trung bình"}</span>
-            </div>
-            <h3>{q.text}</h3>
-            <p><b>Từ khóa:</b> {q.keywords.join(" · ")}</p>
-            {q.answer_tips && q.answer_tips.length > 0 && (
-              <ul className="tips-list">
-                {q.answer_tips.map((tip) => <li key={tip}>{tip}</li>)}
-              </ul>
-            )}
-            {q.sample_answer && (
-              <details className="sample-answer">
-                <summary>Cách trả lời mẫu</summary>
-                <p>{q.sample_answer}</p>
-              </details>
-            )}
-          </article>
-        ))}
-        {questions.length === 0 && <div className="card">Chưa tải được ngân hàng câu hỏi.</div>}
-      </div>
-    </section>
-  );
-}
-
-function PreparedAnswersPage({ bank }: { bank: QuestionBank }) {
-  const firstRole = Object.keys(bank)[0];
-  const samples = firstRole ? bank[firstRole].slice(0, 4) : [];
-  return (
-    <section className="mock-page">
-      <div className="section-title"><h2>Prepared Answers</h2><p>Gợi ý cấu trúc trả lời trước khi vào phiên phỏng vấn.</p></div>
-      <div className="grid-2">
-        {samples.map((q, idx) => (
-          <div key={q.text} className="card answer-card">
-            <span className="pill pill--blue">Mẫu {idx + 1}</span>
-            <h3>{q.text}</h3>
-            {q.answer_tips && q.answer_tips.length > 0 ? (
-              <ul className="tips-list">
-                {q.answer_tips.map((tip) => <li key={tip}>{tip}</li>)}
-              </ul>
-            ) : (
-              <>
-                <p><b>Mở ý:</b> định nghĩa ngắn gọn khái niệm chính.</p>
-                <p><b>Thân ý:</b> nêu kinh nghiệm dự án, công nghệ và trade-off.</p>
-                <p><b>Kết:</b> liên hệ với kết quả hoặc bài học.</p>
-              </>
-            )}
-            {q.sample_answer && <p><b>Mẫu:</b> {q.sample_answer}</p>}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function ReportsPage({ sessions, selectedReport, selectedReportId, onOpenReport }: {
   sessions: Session[];
   selectedReport: FinalReport | null;
@@ -337,6 +246,11 @@ function ReportsPage({ sessions, selectedReport, selectedReportId, onOpenReport 
 function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [ttsProvider, setTtsProvider] = useState(() => localStorage.getItem("interview_ai_tts_provider") ?? "elevenlabs");
+
+  useEffect(() => {
+    localStorage.setItem("interview_ai_tts_provider", ttsProvider);
+  }, [ttsProvider]);
 
   useEffect(() => {
     if (user.role !== "admin") return;
@@ -345,23 +259,27 @@ function AccountPage({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   return (
     <section className="mock-page">
-      <div className="section-title"><h2>Tài khoản & cài đặt</h2><p>Cấu hình trải nghiệm luyện phỏng vấn local.</p></div>
+        <div className="section-title"><h2>Tài khoản & cài đặt</h2><p>Quản lý thông tin tài khoản và tùy chọn trên trình duyệt này.</p></div>
       <div className="grid-2">
         <div className="card form-card">
           <h3>{user.name}</h3>
           <p className="muted">{user.email}</p>
           <p><b>Quyền:</b> {user.role}</p>
           <p><b>Provider:</b> {user.provider}</p>
-          <label>Ngôn ngữ<select defaultValue="vi"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
-          <label>Giọng đọc<select defaultValue="browser"><option value="browser">Trình duyệt mặc định</option></select></label>
+          <label>Giọng đọc<select value={ttsProvider} onChange={(e) => setTtsProvider(e.target.value)}><option value="elevenlabs">ElevenLabs, nếu đã cấu hình</option><option value="browser">Giọng có sẵn của trình duyệt</option></select></label>
           <button type="button" className="btn danger" onClick={onLogout}>Đăng xuất</button>
         </div>
         <div className="card checklist-card">
           <h3>Quyền riêng tư</h3>
           <ul>
-            <li>Dữ liệu phiên phỏng vấn lưu local qua backend SQLite.</li>
+            <li>Thông tin phiên và transcript được lưu trong cơ sở dữ liệu của máy chủ.</li>
             <li>User chỉ thấy phiên phỏng vấn của mình.</li>
             <li>Admin xem được thống kê và danh sách phiên của toàn hệ thống.</li>
+            <li>Nhận dạng giọng nói dùng dịch vụ của trình duyệt; cách xử lý âm thanh phụ thuộc trình duyệt.</li>
+            <li>Ứng dụng không lưu file âm thanh hoặc video; camera chỉ hiển thị bản xem trước trên thiết bị.</li>
+            <li>Nếu bật ElevenLabs, văn bản được đọc thành tiếng sẽ được gửi tới ElevenLabs để tạo âm thanh.</li>
+            <li>Ứng dụng hiện không phân tích video hoặc danh tính.</li>
+            <li>Nếu bật Gemini, câu trả lời dạng văn bản được gửi đến Gemini để tạo nhận xét; điểm số vẫn do rubric tham khảo của ứng dụng tính.</li>
           </ul>
         </div>
       </div>
@@ -398,6 +316,7 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [adminBootstrapToken, setAdminBootstrapToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -444,7 +363,12 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }
     try {
       const result = mode === "login"
         ? await loginApi({ email, password })
-        : await registerApi({ name: name.trim(), email: email.trim(), password });
+        : await registerApi({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            ...(adminBootstrapToken.trim() ? { admin_bootstrap_token: adminBootstrapToken.trim() } : {}),
+          });
       onAuthenticated(result.user);
     } catch (e) {
       setError(errorText(e, "Không thể xác thực."));
@@ -484,15 +408,17 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }
         <div className="brand auth-brand"><div className="brand-mark">AI</div><span>InterviewAI</span></div>
         <p className="eyebrow">Phân quyền user/admin</p>
         <h1>{mode === "login" ? "Đăng nhập hệ thống" : "Tạo tài khoản mới"}</h1>
-        <p className="muted">Tài khoản đầu tiên đăng ký sẽ được cấp quyền admin. Các tài khoản sau là user.</p>
+          <p className="muted">Tài khoản mới mặc định là user. Admin đầu tiên cần mã khởi tạo được cấp riêng, dùng một lần.</p>
 
         <div className="auth-tabs">
-          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Đăng nhập</button>
+          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setAdminBootstrapToken(""); }}>Đăng nhập</button>
           <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Đăng ký</button>
         </div>
 
         <div className="form-card auth-form">
           {mode === "register" && <label>Họ tên<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nguyễn Văn A" /></label>}
+          {mode === "register" && <label>Mã khởi tạo quản trị (nếu được cấp)<input type="password" value={adminBootstrapToken} onChange={(e) => setAdminBootstrapToken(e.target.value)} autoComplete="off" /></label>}
+          {mode === "register" && <small>Mã này chỉ dành cho người quản trị và chỉ dùng được một lần. Để trống nếu tạo tài khoản thông thường.</small>}
           <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
           <label>Mật khẩu<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Tối thiểu 6 ký tự" /></label>
           {error && <p className="error">{error}</p>}
@@ -514,12 +440,14 @@ export default function App() {
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [questionBank, setQuestionBank] = useState<QuestionBank>({});
+  const [jobDescriptions, setJobDescriptions] = useState<JobDescription[]>([]);
   const [selectedReport, setSelectedReport] = useState<FinalReport | null>(null);
   const [selectedReportId, setSelectedReportId] = useState<number | null>(null);
 
   const [name, setName] = useState("");
   const [position, setPosition] = useState("Backend Developer");
   const [level, setLevel] = useState("Junior");
+  const [selectedJobDescriptionId, setSelectedJobDescriptionId] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [phase, setPhase] = useState<InterviewPhase>("idle");
   const [question, setQuestion] = useState<Question | null>(null);
@@ -559,6 +487,12 @@ export default function App() {
     fetchPositions().then(setPositions).catch(() => setPositions(["Backend Developer", "Frontend Developer"]));
     if (user) refreshDashboard();
   }, [refreshDashboard, user]);
+
+  useEffect(() => {
+    if (user && activePage === "Mock Interview") {
+      fetchJobDescriptions().then(setJobDescriptions).catch(() => setJobDescriptions([]));
+    }
+  }, [activePage, user]);
 
   useEffect(() => {
     if (!speech.sttSupported) setUseFallback(true);
@@ -645,7 +579,12 @@ export default function App() {
     setError(null);
     setLoading(true);
     try {
-      const s = await createSession({ candidate_name: name.trim(), position, level });
+      const selectedDescription = jobDescriptions.find((item) => String(item.id) === selectedJobDescriptionId);
+      const jobContext = selectedDescription
+        ? [selectedDescription.title, selectedDescription.company, selectedDescription.description, selectedDescription.requirements]
+          .filter(Boolean).join("\n")
+        : "";
+      const s = await createSession({ candidate_name: name.trim(), position, level, job_description: jobContext });
       setSession(s);
       setReport(null);
       setLastFeedback("");
@@ -755,12 +694,13 @@ export default function App() {
             <section className="call-card"><span className="pill pill--blue">AI HOST</span><Avatar mode="idle" /><div className="participant-label"><strong>AI Interviewer</strong><small>Technical interviewer</small></div></section>
             <UserCamera statusLabel="Candidate" />
           </div>
-          <p className="privacy-note">Camera chỉ dùng cho tín hiệu tác phong cơ bản. Hệ thống không đánh giá cảm xúc hay danh tính.</p>
+          <p className="privacy-note">Camera là tùy chọn, chỉ xem trước trên thiết bị và không được phân tích. Trình duyệt nhận dạng giọng nói; transcript được lưu trên máy chủ và có thể gửi tới Gemini. Nếu bật ElevenLabs, nội dung cần đọc được gửi tới dịch vụ này để tạo âm thanh.</p>
           <div className="start-panel">
             <div className="setup-grid">
               <label>Họ tên ứng viên<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nguyễn Văn A" /></label>
               <label>Vị trí luyện tập<select value={position} onChange={(e) => setPosition(e.target.value)}>{positions.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
               <label>Trình độ<select value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+              <label>Mô tả công việc (tùy chọn)<select value={selectedJobDescriptionId} onChange={(e) => setSelectedJobDescriptionId(e.target.value)}><option value="">Không chọn mô tả đã lưu</option>{jobDescriptions.map((item) => <option key={item.id} value={item.id}>{item.title}{item.company ? ` · ${item.company}` : ""}</option>)}</select></label>
             </div>
             {error && <p className="error">{error}</p>}
             <button className="btn primary start-btn" type="button" disabled={loading} onClick={startInterview}>Bắt đầu mock interview</button>
@@ -776,7 +716,7 @@ export default function App() {
               <p className="eyebrow">BUỔI PHỎNG VẤN</p>
               <h2>{session.position}</h2>
               <p>{session.candidate_name} <span aria-hidden>·</span> {session.level}</p>
-              <span className="interview-source-chip">{session.question_source === "gemini" ? "Câu hỏi cá nhân hóa bởi Gemini" : "Bộ câu hỏi phỏng vấn mẫu"}</span>
+              <span className="interview-source-chip">{session.question_source === "gemini" ? "Câu hỏi cá nhân hóa bởi Gemini" : session.question_source === "question_bank_fallback" ? "Gemini đang lỗi · đang dùng câu hỏi mẫu" : "Bộ câu hỏi phỏng vấn mẫu"}</span>
             </div>
             <div className="interview-toolbar__actions">
               <span className="interview-clock"><i aria-hidden />{formatElapsed(elapsedSeconds)}</span>
@@ -798,7 +738,7 @@ export default function App() {
             {phase !== "FINAL_REPORT" && <div className="control-panel">{phase === "WAITING_ANSWER" && <><button type="button" className="btn primary" onClick={startAnswer} disabled={loading}>Bắt đầu trả lời</button><button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button></>}{phase === "REVIEW_TRANSCRIPT" && <button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button>}{phase === "RECORDING" && <button type="button" className="btn danger" onClick={stopRecording}>Dừng ghi âm</button>}{phase === "REVIEW_TRANSCRIPT" && <><button type="button" className="btn secondary" onClick={reRecord}>Ghi âm lại</button><button type="button" className="btn primary" onClick={confirmAnswer} disabled={loading}>Xác nhận câu trả lời</button></>}</div>}
             {phase === "FINAL_REPORT" && report && <FinalReportView sessionId={session.id} report={report} />}
           </div>
-          {!speech.ttsSupported && <p className="warn">Trình duyệt không hỗ trợ Text-to-Speech — chỉ hiển thị chữ.</p>}
+          {!speech.ttsSupported && <p className="warn">Không có dịch vụ đọc tiếng nói khả dụng — câu hỏi vẫn hiển thị bằng chữ.</p>}
         </>
       )}
     </section>
@@ -808,12 +748,12 @@ export default function App() {
   if (activePage === "Overview") content = <OverviewPage stats={stats} sessions={sessions} onOpenReport={openReport} onStart={() => setActivePage("Mock Interview")} />;
   if (activePage === "Interview Records") content = <RecordsPage sessions={sessions} onOpenReport={openReport} />;
   if (activePage === "Resumes") content = <ResumePage />;
-  if (activePage === "Job Descriptions") content = <QuestionBankPage bank={questionBank} />;
+  if (activePage === "Job Descriptions") content = <JobDescriptionsPage />;
   if (activePage === "Prepared Answers") content = <PreparedAnswersPage bank={questionBank} />;
   if (activePage === "Reports") content = <ReportsPage sessions={sessions} selectedReport={selectedReport} selectedReportId={selectedReportId} onOpenReport={openReport} />;
   if (activePage === "Account") content = <AccountPage user={user} onLogout={handleLogout} />;
 
-  return <AppShell activePage={activePage} onNavigate={navigate} title={session?.candidate_name ?? "Mock Interview"}>{content}</AppShell>;
+  return <AppShell activePage={activePage} onNavigate={navigate} user={user}>{content}</AppShell>;
 }
 
 

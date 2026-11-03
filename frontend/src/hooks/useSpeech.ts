@@ -43,6 +43,8 @@ export function useSpeech() {
       setIsSpeaking(false);
 
       try {
+        const preferBrowserVoice = localStorage.getItem("interview_ai_tts_provider") === "browser";
+        if (preferBrowserVoice) throw new Error("Browser speech selected");
         const audioBlob = await synthesizeSpeech(text);
         if (requestId !== speakRequestRef.current) return;
         const audioUrl = URL.createObjectURL(audioBlob);

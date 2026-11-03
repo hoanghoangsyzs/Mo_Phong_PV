@@ -13,10 +13,9 @@ SKILL_GROUPS = [
     "Kiến thức chuyên môn",
     "Tư duy giải quyết vấn đề",
     "Khả năng trình bày",
-    "Mạch lạc cảm xúc",
+    "Mạch lạc lập luận",
     "Độ trôi chảy",
     "Đúng trọng tâm",
-    "Giọng nói / thời lượng",
 ]
 
 
@@ -47,7 +46,7 @@ def build_final_report(session: InterviewSession, answers: list[InterviewAnswer]
     for a in answers:
         for skill in _map_question_group_to_skills(a.question_group):
             skill_scores[skill].append(a.question_score)
-        skill_scores["Mạch lạc cảm xúc"].append((a.coherence_score + a.emotional_clarity_score) / 2 * 5)
+        skill_scores["Mạch lạc lập luận"].append(a.coherence_score * 5)
         skill_scores["Độ trôi chảy"].append(a.fluency_score * 5)
         skill_scores["Đúng trọng tâm"].append(a.focus_score * 5)
 
@@ -57,15 +56,12 @@ def build_final_report(session: InterviewSession, answers: list[InterviewAnswer]
         if a.question_score < 65:
             weaknesses.append((a.question_text[:60], a.question_score))
 
-        if a.audio_duration and a.audio_duration > 0:
-            skill_scores["Giọng nói / thời lượng"].append(min(100, 50 + (a.word_count or 0)))
-
     skill_analysis = []
     for skill_group in SKILL_GROUPS:
         scores = skill_scores.get(skill_group, [total if answers else 0])
         notes = ""
-        if skill_group == "Mạch lạc cảm xúc":
-            notes = "Tổng hợp độ mạch lạc trong lập luận và khả năng diễn đạt rõ ràng, ít ngập ngừng."
+        if skill_group == "Mạch lạc lập luận":
+            notes = "Ước lượng từ cấu trúc transcript; ứng dụng không phân tích cảm xúc hoặc danh tính."
         skill_analysis.append({"skill_group": skill_group, "score": _avg(scores), "notes": notes})
 
     strengths.sort(key=lambda x: -x[1])

@@ -60,6 +60,9 @@ GitHub Pages có thể host frontend; backend FastAPI và cơ sở dữ liệu M
 - `GET /api/sessions` — danh sách phiên cho dashboard
 - `GET /api/statistics` — thống kê overview dashboard
 - `GET /api/questions` — ngân hàng câu hỏi theo vị trí
+- `GET|PUT /api/profile` — xem và lưu hồ sơ luyện tập của tài khoản
+- `GET|POST|PUT|DELETE /api/job-descriptions` — quản lý mô tả công việc của tài khoản
+- `GET|POST|PUT|DELETE /api/prepared-answers` — quản lý câu trả lời đã chuẩn bị
 - `GET /api/sessions/{id}/questions/{index}` — câu hỏi
 - `POST /api/sessions/{id}/answers/evaluate` — lưu transcript + chấm điểm
 - `POST /api/sessions/{id}/finalize` — báo cáo cuối
@@ -74,7 +77,8 @@ Nếu chạy trong Codex sandbox có thể gặp lỗi `Access is denied` khi th
 ## Đăng nhập và phân quyền
 
 - Hỗ trợ đăng ký / đăng nhập bằng email và mật khẩu.
-- Tài khoản đầu tiên đăng ký sẽ tự động có quyền `admin`.
+- Tài khoản đăng ký thông thường có quyền `user`.
+- Admin đầu tiên được khởi tạo bằng `ADMIN_BOOTSTRAP_TOKEN` dùng một lần; sau khi tạo tài khoản admin, gỡ biến này khỏi môi trường.
 - Các tài khoản tiếp theo có quyền `user`.
 - `user` chỉ xem được phiên phỏng vấn của mình.
 - `admin` xem được thống kê toàn hệ thống và danh sách người dùng trong trang Account.
@@ -98,7 +102,18 @@ Backend vẫn chấm điểm bằng thuật toán rule-based để hệ thống 
 GEMINI_API_KEY=your-gemini-api-key
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_TIMEOUT_SECONDS=45
+GEMINI_QUESTION_TIMEOUT_SECONDS=20
 ```
 
 3. Khởi động lại backend.
 4. Kiểm tra `GET /api/health`; nếu cấu hình đúng, response có `"gemini_enabled": true`.
+
+Khi Gemini không khả dụng hoặc quá thời gian giới hạn, phiên vẫn bắt đầu bằng ngân hàng câu hỏi mẫu; giao diện sẽ ghi rõ nguồn câu hỏi. Mốc 20 giây chỉ áp dụng cho bước tạo câu hỏi để người dùng không phải chờ quá lâu.
+
+## Hồ sơ, mô tả công việc và câu trả lời đã chuẩn bị
+
+Các trang Hồ sơ ứng viên, Mô tả công việc và Câu trả lời đã chuẩn bị lưu dữ liệu theo tài khoản trong database backend. User chỉ truy cập được dữ liệu của chính mình.
+
+## Chấm điểm và quyền riêng tư
+
+Điểm số là ước lượng để luyện tập, tính từ transcript theo trọng tâm (28%), mạch lạc (22%), trôi chảy (20%), từ khóa (15%), STAR (10%) và diễn đạt (5%). Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm số. Ứng dụng không phân tích cảm xúc hoặc danh tính qua camera, không lưu file âm thanh/video. Transcript được lưu trong database và có thể được gửi tới Gemini để tạo phản hồi; nhận dạng giọng nói được cung cấp bởi trình duyệt; nếu bật ElevenLabs, văn bản cần đọc được gửi tới dịch vụ đó để tạo âm thanh.

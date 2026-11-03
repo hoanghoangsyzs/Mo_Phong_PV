@@ -6,8 +6,9 @@ from pydantic import BaseModel, Field
 
 class SessionCreate(BaseModel):
     candidate_name: str = Field(min_length=1, max_length=255)
-    position: str = Field(default="Backend Developer")
-    level: str = Field(default="Junior")
+    position: str = Field(default="Backend Developer", min_length=1, max_length=255)
+    level: str = Field(default="Junior", min_length=1, max_length=64)
+    job_description: str = Field(default="", max_length=12000)
 
 
 class SessionOut(BaseModel):
@@ -35,7 +36,7 @@ class QuestionOut(BaseModel):
 
 class AnswerSubmit(BaseModel):
     question_index: int
-    transcript: str = Field(min_length=1)
+    transcript: str = Field(min_length=1, max_length=12000)
     answer_source: Literal["voice", "text_fallback"] = "voice"
     audio_duration: float | None = None
 
@@ -78,6 +79,7 @@ class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=6, max_length=128)
+    admin_bootstrap_token: str | None = Field(default=None, max_length=256)
 
 
 class LoginIn(BaseModel):
@@ -93,3 +95,41 @@ class AuthOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class CandidateProfileUpdate(BaseModel):
+    target_position: str = Field(default="", max_length=255)
+    skills_text: str = Field(default="", max_length=8000)
+    experience_summary: str = Field(default="", max_length=12000)
+
+
+class CandidateProfileOut(CandidateProfileUpdate):
+    name: str
+    email: str
+    updated_at: datetime | None = None
+
+
+class JobDescriptionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    company: str = Field(default="", max_length=255)
+    description: str = Field(default="", max_length=12000)
+    requirements: str = Field(default="", max_length=12000)
+
+
+class JobDescriptionOut(JobDescriptionCreate):
+    id: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PreparedAnswerCreate(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    answer: str = Field(min_length=1, max_length=12000)
+
+
+class PreparedAnswerOut(PreparedAnswerCreate):
+    id: int
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}

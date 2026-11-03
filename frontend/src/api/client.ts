@@ -1,8 +1,11 @@
 import type {
   AuthResponse,
+  CandidateProfile,
   DashboardStatistics,
   EvaluateResult,
   FinalReport,
+  JobDescription,
+  PreparedAnswer,
   Question,
   QuestionBank,
   Session,
@@ -13,12 +16,12 @@ const BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const TOKEN_KEY = "interview_ai_token";
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  else sessionStorage.removeItem(TOKEN_KEY);
 }
 
 export async function synthesizeSpeech(text: string): Promise<Blob> {
@@ -88,6 +91,11 @@ function formatApiError(body: string, status: number): string {
       "Missing token": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
       "Invalid token": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
       "Invalid export format": "Định dạng xuất báo cáo không hợp lệ.",
+      "Invalid admin bootstrap token": "Mã quản trị không đúng.",
+      "Admin bootstrap has already been used": "Mã quản trị đã được dùng hoặc đã có quản trị viên.",
+      "The account or administrator bootstrap was already created": "Tài khoản hoặc quyền quản trị đã được tạo trước đó.",
+      "Job description not found": "Không tìm thấy mô tả công việc.",
+      "Prepared answer not found": "Không tìm thấy câu trả lời đã lưu.",
       "Gemini API đang tạm thời không khả dụng hoặc phản hồi quá chậm. Vui lòng thử lại sau; nếu vẫn lỗi, kiểm tra Render Logs.": "Gemini hiện không phản hồi được. Hãy thử lại sau; nếu lỗi tiếp diễn, kiểm tra Render Logs.",
     };
     if (known[detail]) return known[detail];
@@ -99,7 +107,7 @@ function formatApiError(body: string, status: number): string {
   return "Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại thông tin và thử lại.";
 }
 
-export async function register(body: { name: string; email: string; password: string }): Promise<AuthResponse> {
+export async function register(body: { name: string; email: string; password: string; admin_bootstrap_token?: string }): Promise<AuthResponse> {
   const data = await json<AuthResponse>(
     await fetch(`${BASE}/auth/register`, {
       method: "POST",
@@ -143,6 +151,68 @@ export async function fetchUsers(): Promise<User[]> {
   return json(await fetch(`${BASE}/admin/users`, { headers: authHeaders() }));
 }
 
+export async function fetchProfile(): Promise<CandidateProfile> {
+  return json(await fetch(`${BASE}/profile`, { headers: authHeaders() }));
+}
+
+export async function saveProfile(body: Pick<CandidateProfile, "target_position" | "skills_text" | "experience_summary">): Promise<CandidateProfile> {
+  return json(await fetch(`${BASE}/profile`, {
+    method: "PUT",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  }));
+}
+
+export async function fetchJobDescriptions(): Promise<JobDescription[]> {
+  return json(await fetch(`${BASE}/job-descriptions`, { headers: authHeaders() }));
+}
+
+export async function createJobDescription(body: Omit<JobDescription, "id" | "created_at">): Promise<JobDescription> {
+  return json(await fetch(`${BASE}/job-descriptions`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  }));
+}
+
+export async function updateJobDescription(id: number, body: Omit<JobDescription, "id" | "created_at">): Promise<JobDescription> {
+  return json(await fetch(`${BASE}/job-descriptions/${id}`, {
+    method: "PUT",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  }));
+}
+
+export async function deleteJobDescription(id: number): Promise<void> {
+  const response = await fetch(`${BASE}/job-descriptions/${id}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) await json(response);
+}
+
+export async function fetchPreparedAnswers(): Promise<PreparedAnswer[]> {
+  return json(await fetch(`${BASE}/prepared-answers`, { headers: authHeaders() }));
+}
+
+export async function createPreparedAnswer(body: Pick<PreparedAnswer, "question" | "answer">): Promise<PreparedAnswer> {
+  return json(await fetch(`${BASE}/prepared-answers`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  }));
+}
+
+export async function updatePreparedAnswer(id: number, body: Pick<PreparedAnswer, "question" | "answer">): Promise<PreparedAnswer> {
+  return json(await fetch(`${BASE}/prepared-answers/${id}`, {
+    method: "PUT",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  }));
+}
+
+export async function deletePreparedAnswer(id: number): Promise<void> {
+  const response = await fetch(`${BASE}/prepared-answers/${id}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) await json(response);
+}
+
 export function logout() {
   setToken(null);
 }
@@ -174,6 +244,7 @@ export async function createSession(body: {
   candidate_name: string;
   position: string;
   level: string;
+  job_description?: string;
 }): Promise<Session> {
   return json(
     await fetch(`${BASE}/sessions`, {
@@ -217,7 +288,20 @@ export async function finalizeSession(
   );
 }
 
-export function exportUrl(sessionId: number, format: "json" | "csv" | "html"): string {
-  const token = getToken();
-  return `${BASE}/sessions/${sessionId}/export?format=${format}${token ? `&token=${encodeURIComponent(token)}` : ""}`;
+export async function downloadReport(sessionId: number, format: "json" | "csv" | "html"): Promise<void> {
+  const response = await fetch(`${BASE}/sessions/${sessionId}/export?format=${format}`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) await json(response);
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? `report-${sessionId}.${format}`;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

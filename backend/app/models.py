@@ -23,6 +23,48 @@ class User(Base):
     sessions: Mapped[list["InterviewSession"]] = relationship(back_populates="user")
 
 
+class AdminBootstrapClaim(Base):
+    """One-time claim row preventing concurrent admin bootstrap registrations."""
+
+    __tablename__ = "admin_bootstrap_claims"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
+    claimed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class CandidateProfile(Base):
+    __tablename__ = "candidate_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    target_position: Mapped[str] = mapped_column(String(255), default="")
+    skills_text: Mapped[str] = mapped_column(Text, default="")
+    experience_summary: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class JobDescription(Base):
+    __tablename__ = "job_descriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(255), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    requirements: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PreparedAnswer(Base):
+    __tablename__ = "prepared_answers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class InterviewSession(Base):
     __tablename__ = "interview_sessions"
 
@@ -31,6 +73,7 @@ class InterviewSession(Base):
     candidate_name: Mapped[str] = mapped_column(String(255))
     position: Mapped[str] = mapped_column(String(255))
     level: Mapped[str] = mapped_column(String(64))
+    job_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     questions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     question_source: Mapped[str] = mapped_column(String(32), default="question_bank")
     started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

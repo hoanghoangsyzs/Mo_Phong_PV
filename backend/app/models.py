@@ -1,8 +1,11 @@
 import json
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.mysql import LONGTEXT
+
+JSONText = Text().with_variant(LONGTEXT(), "mysql")
 
 from app.database import Base
 
@@ -74,7 +77,7 @@ class InterviewSession(Base):
     position: Mapped[str] = mapped_column(String(255))
     level: Mapped[str] = mapped_column(String(64))
     job_description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    questions_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    questions_json: Mapped[str | None] = mapped_column(JSONText, nullable=True)
     question_source: Mapped[str] = mapped_column(String(32), default="question_bank")
     started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -83,7 +86,7 @@ class InterviewSession(Base):
     grade_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
     overall_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     closing_remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
-    final_report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    final_report_json: Mapped[str | None] = mapped_column(JSONText, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="active")
 
     user: Mapped["User | None"] = relationship(back_populates="sessions")
@@ -146,3 +149,72 @@ class SessionSkillAnalysis(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     session: Mapped["InterviewSession"] = relationship(back_populates="skills")
+
+
+class ReviewedCandidateContext(Base):
+    __tablename__ = "reviewed_candidate_contexts"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    position: Mapped[str] = mapped_column(String(255))
+    skills_json: Mapped[str] = mapped_column(Text, default="[]")
+    projects_json: Mapped[str] = mapped_column(Text, default="[]")
+    approved_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class QuestionBankSeed(Base):
+    __tablename__ = "question_bank_seeds"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class ManagedQuestion(Base):
+    __tablename__ = "managed_questions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    seed_key: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
+    position: Mapped[str] = mapped_column(String(255), index=True)
+    level: Mapped[str] = mapped_column(String(32), default="All")
+    group: Mapped[str] = mapped_column(String(128))
+    text: Mapped[str] = mapped_column(Text)
+    keywords_json: Mapped[str] = mapped_column(Text)
+    skills_json: Mapped[str] = mapped_column(Text)
+    rubric_json: Mapped[str] = mapped_column(Text)
+    difficulty: Mapped[str] = mapped_column(String(32))
+    sample_answer: Mapped[str] = mapped_column(Text, default="")
+    answer_tips_json: Mapped[str] = mapped_column(Text, default="[]")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class InterviewContextSnapshot(Base):
+    __tablename__ = "interview_context_snapshots"
+    session_id: Mapped[int] = mapped_column(ForeignKey("interview_sessions.id"), primary_key=True)
+    context_json: Mapped[str] = mapped_column(JSONText)
+
+
+class PracticeTask(Base):
+    __tablename__ = "practice_tasks"
+    __table_args__ = (UniqueConstraint("source_session_id", "question_index", name="uq_practice_session_question"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    source_session_id: Mapped[int] = mapped_column(ForeignKey("interview_sessions.id"))
+    question_index: Mapped[int] = mapped_column(Integer)
+    comparison_key: Mapped[str] = mapped_column(String(64), index=True)
+    position: Mapped[str] = mapped_column(String(255))
+    level: Mapped[str] = mapped_column(String(64))
+    question_json: Mapped[str] = mapped_column(JSONText)
+    baseline_score: Mapped[float] = mapped_column(Float)
+    target_score: Mapped[float] = mapped_column(Float, default=80)
+    focus_metric: Mapped[str] = mapped_column(String(64))
+    instructions: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default="todo")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PracticeAttempt(Base):
+    __tablename__ = "practice_attempts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("practice_tasks.id"), index=True)
+    transcript: Mapped[str] = mapped_column(Text)
+    score: Mapped[float] = mapped_column(Float)
+    result_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

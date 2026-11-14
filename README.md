@@ -123,3 +123,47 @@ Endpoint `POST /api/cv/evaluate` yêu cầu đăng nhập. Backend trích xuất
 ## Chấm điểm và quyền riêng tư
 
 Điểm phỏng vấn là ước lượng để luyện tập, tính từ transcript theo trọng tâm (28%), mạch lạc (22%), trôi chảy (20%), từ khóa (15%), STAR (10%) và diễn đạt (5%). Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm phỏng vấn. Đánh giá CV gửi văn bản CV tới Gemini nhưng không lưu file hay văn bản CV trong ứng dụng. Ứng dụng không phân tích cảm xúc hoặc danh tính qua camera, không lưu file âm thanh/video. Transcript được lưu trong database và có thể được gửi tới Gemini để tạo phản hồi; nhận dạng giọng nói được cung cấp bởi trình duyệt; nếu bật ElevenLabs, văn bản cần đọc được gửi tới dịch vụ đó để tạo âm thanh.
+
+
+## Cập nhật ổn định phiên phỏng vấn (13/11/2026)
+
+- Chỉ hoàn tất khi mọi câu hỏi có câu trả lời hợp lệ; không nhận transcript chỉ có khoảng trắng và thời lượng không hợp lệ.
+- Tổng kết lặp trả báo cáo đã lưu; thời điểm kết thúc được chốt trước khi tạo báo cáo. API phiên trả timestamp có UTC offset.
+- Rubric `transcript-heuristic-v2` khớp từ/cụm từ có ranh giới, không đếm từ đệm nằm trong từ tiếng Việt khác, giảm điểm liệt kê từ khóa và lặp câu. Rubric vẫn là heuristic, chưa thay thế việc chấm tính đúng/sai chuyên môn.
+- Thời lượng được chốt lúc dừng thu; STT tự kết thúc chuyển sang kiểm tra transcript; ngắt/phát lại TTS giải phóng lượt phát cũ.
+- Có nút nhập text ngay khi đến lượt trả lời, nút luyện phiên mới và menu chọn trang trên mobile.
+- `GET /api/sessions/{id}/progress` trả tiến độ có kiểm tra quyền. Tải lại trang trong cùng tab sẽ khôi phục phiên từ sessionStorage theo tài khoản; có thể mở phiên active trong lịch sử để tiếp tục ở tab khác. Nội dung chưa gửi chưa được lưu; khôi phục bắt đầu từ câu đầu tiên chưa gửi thành công.
+- Bản sửa áp dụng cho các phiên tiếp theo, không tự tính lại điểm hoặc sửa báo cáo lịch sử.
+
+Kiểm thử frontend (không cần dịch vụ AI/micro thật): `cd frontend` rồi `npm test`.
+Kiểm thử backend: `cd backend` rồi `.venv\Scripts\python.exe -B -m unittest discover -s tests -v`.
+Kiểm thử backend dùng SQLite trong bộ nhớ; hãy để GEMINI_API_KEY và GEMINI_MODEL rỗng trong môi trường test để không gọi dịch vụ thật.
+
++
++## Ba chức năng mới (14/11/2026)
++
++### CV + JD → phỏng vấn
++
++Trong **Resumes**, chọn CV rồi dùng **Trích kỹ năng và dự án từ CV đã chọn**. Kiểm tra/sửa từng dòng, đánh dấu xác nhận và lưu. Có thể nhập thủ công khi không có Gemini. Tệp CV gốc và bản nháp chưa duyệt không được lưu; chỉ nội dung người dùng duyệt được lưu theo tài khoản.
++
++Trong **Mock Interview**, chọn JD đã lưu và bật **Dùng kỹ năng và dự án từ CV tôi đã duyệt**. Giao diện hiển thị từ khóa trùng hồ sơ và yêu cầu nên xác minh thêm. Chọn AI để sinh câu hỏi dựa trên dự án/khoảng trống JD, hoặc ngân hàng để ưu tiên câu đã có. Việc chưa thấy một từ khóa không chứng minh ứng viên thiếu năng lực. Phiên lưu bản chụp ngữ cảnh và câu hỏi, nên sửa CV/JD sau đó không đổi phiên cũ.
++
++### Bài luyện và tiến bộ
++
++Khi hoàn tất một phiên mới, hệ thống giao tối đa ba bài luyện từ những câu có điểm thấp nhất. Vào **Luyện tập & tiến bộ**, chọn bài, đọc hướng dẫn/đáp án tham chiếu, trả lời và nộp. Bài được đánh dấu đạt mục tiêu khi một lượt luyện đạt điểm đích; lịch sử vẫn giữ mọi lượt nộp.
++
++Điểm mốc được tính lại từ transcript theo chế độ văn bản, dùng cùng câu hỏi và rubric với bài luyện. Chỉ ghép nhóm tiến bộ khi câu hỏi, phiên bản, rubric, độ khó, vị trí và trình độ tương đương. Không dùng trung bình các phiên ngẫu nhiên làm bằng chứng cải thiện. Điểm vẫn là heuristic tham khảo; đáp án tham chiếu hướng dẫn tự học và góp ý AI, không phải bộ chấm ngữ nghĩa.
++
++### Ngân hàng câu hỏi cho admin
++
++Tài khoản **admin** có menu **Quản trị câu hỏi**. Có thể thêm/sửa vị trí, trình độ, nhóm, nội dung, từ khóa, kỹ năng, độ khó, gợi ý, đáp án và rubric. Trọng số rubric phải có tổng 100%; bỏ chọn trạng thái hoạt động để ngừng dùng cho phiên mới. Backend kiểm tra quyền admin và phiên bản để tránh ghi đè thay đổi của người khác. User thường không có quyền sửa.
++
++Ngân hàng mẫu cũ được nạp vào database một lần, không tự phục hồi câu đã ngừng dùng. Phiên và bài luyện giữ bản chụp câu hỏi/rubric đã sử dụng.
++
++### Dữ liệu và kiểm thử
++
++Backend tự tạo thêm các bảng mới bằng cơ chế create_all hiện có; với MySQL, hai cột questions_json và final_report_json được mở rộng sang LONGTEXT để chứa bản chụp câu hỏi/rubric/đáp án; không xóa bảng/dữ liệu cũ và không cần cài thêm dependency. Nên sao lưu database trước khi triển khai backend. Các báo cáo lịch sử không tự được tính lại hoặc tạo lộ trình hồi tố.
++
++Kiểm thử: `cd backend` → `.venv\Scripts\python.exe -B -m unittest discover -s tests -v`; `cd frontend` → `npm test`, `npm run build`.
++Các bài kiểm thử dùng dữ liệu giả và tắt gọi AI thật. Backend/frontend phải được triển khai cùng phiên bản để dùng các endpoint mới trên website online.
++

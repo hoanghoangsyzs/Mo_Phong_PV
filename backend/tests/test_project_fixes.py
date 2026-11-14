@@ -14,6 +14,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["APP_ENV"] = "test"
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI_MODEL"] = ""
 os.environ["APP_SECRET_KEY"] = "unit-test-secret-key"
 os.environ["ADMIN_BOOTSTRAP_TOKEN"] = "one-time-test-bootstrap-code"
 

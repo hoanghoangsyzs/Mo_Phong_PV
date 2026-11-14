@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { evaluateCV, fetchProfile, saveProfile } from "../api/client";
 import type { CandidateProfile, CVReview } from "../types";
+import { CandidateContextPanel } from "./CandidateContextPanel";
 
 export function ResumePage() {
   const [profile, setProfile] = useState<CandidateProfile | null>(null);
@@ -104,6 +105,8 @@ export function ResumePage() {
         {cvError && <p className="error">{cvError}</p>}
         <button className="btn primary" type="button" onClick={reviewCv} disabled={evaluatingCv || loading}>{evaluatingCv ? "Gemini đang phân tích CV..." : "Đánh giá CV bằng Gemini"}</button>
       </section>
+
+      <CandidateContextPanel file={cvFile} position={targetPosition} />
 
       {cvReview && <section className="card cv-review-result">
         <div className="cv-review-summary">

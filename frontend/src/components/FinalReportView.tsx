@@ -5,6 +5,7 @@ import { useState } from "react";
 type Props = {
   sessionId: number;
   report: FinalReport;
+  onOpenLearning?: () => void;
 };
 
 function value(row: Record<string, unknown>, key: string, fallback = "--") {
@@ -25,7 +26,7 @@ function skillLabel(label: string) {
   return label;
 }
 
-export function FinalReportView({ sessionId, report }: Props) {
+export function FinalReportView({ sessionId, report, onOpenLearning }: Props) {
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<string | null>(null);
   const info = report.session_info as {
@@ -70,7 +71,7 @@ export function FinalReportView({ sessionId, report }: Props) {
         <h3>2. Điểm tổng quan</h3>
         <p className="score-big">{ov.total_score}/100 - <em>{ov.grade_label}</em></p>
         <p>{ov.overall_comment}</p>
-        <p className="scoring-disclosure">Điểm là ước lượng để luyện tập, không phải kết luận tuyển dụng. Điểm số do rubric theo transcript tính: trọng tâm 28%, mạch lạc 22%, trôi chảy 20%, từ khóa 15%, STAR 10%, diễn đạt 5%. Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm số. Các chỉ số này không phân tích cảm xúc hay danh tính.</p>
+        <p className="scoring-disclosure">Điểm là ước lượng để luyện tập, không phải kết luận tuyển dụng. Rubric mặc định theo transcript: trọng tâm 28%, mạch lạc 22%, trôi chảy 20%, từ khóa 15%, STAR 10%, diễn đạt 5%. Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm số. Câu hỏi do admin cấu hình có thể dùng trọng số riêng; xem tiêu chí bên dưới. Các chỉ số này không phân tích cảm xúc hay danh tính. Hệ thống đối chiếu từ/cụm từ có ranh giới và giảm điểm câu chỉ liệt kê từ khóa hoặc lặp nội dung; chưa xác minh được mọi trường hợp đúng/sai chuyên môn.</p>
       </div>
 
       <div className="card">
@@ -96,7 +97,7 @@ export function FinalReportView({ sessionId, report }: Props) {
                 <tr key={String(row.stt)}>
                   <td>{value(row, "stt")}</td>
                   <td>{value(row, "group")}</td>
-                  <td>{value(row, "question")}</td>
+                  <td>{value(row, "question")}{Array.isArray(row.rubric) && <details><summary>Rubric đã dùng</summary><ul>{(row.rubric as Array<{metric:string;description:string;weight:number}>).map(r=><li key={r.metric}>{r.description}: {r.weight}%</li>)}</ul></details>}</td>
                   <td>{value(row, "answer_summary")}</td>
                   <td>{scaledScore(row, "focus_score", "content_score")}</td>
                   <td>{scaledScore(row, "coherence_score", "structure_score")}</td>
@@ -148,6 +149,8 @@ export function FinalReportView({ sessionId, report }: Props) {
         </ul>
       </div>
 
+      {report.interview_context?.candidate && <div className="card"><h3>Ngữ cảnh CV và JD đã dùng</h3><p><b>Kỹ năng đã duyệt:</b> {report.interview_context.candidate.skills.join(", ")}</p><p><b>JD:</b> {report.interview_context.job_title || "Mô tả nhập trực tiếp"}</p><p><b>Yêu cầu cần xác minh:</b> {report.interview_context.skills_to_verify.join(", ") || "Không có khoảng trống từ khóa được ghi nhận"}</p></div>}
+      {!!report.practice_tasks?.length && <div className="card"><h3>Bài luyện sau phiên</h3><ol>{report.practice_tasks.map(task=><li key={task.id}><strong>{task.question}</strong><p>{task.instructions}</p><small>Mốc văn bản {task.baseline_score}/100 · Mục tiêu {task.target_score}/100</small></li>)}</ol>{onOpenLearning ? <button className="btn primary" type="button" onClick={onOpenLearning}>Mở bài luyện và theo dõi tiến bộ</button> : <p className="muted">Mở “Luyện tập & tiến bộ” trong menu để nộp bài.</p>}</div>}
       <div className="card">
         <h3>9. Xuất báo cáo</h3>
         <div className="btn-row">

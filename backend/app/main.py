@@ -66,6 +66,11 @@ from app.services.gemini import (
     gemini_enabled,
 )
 from app.services.report import finalize_session
+from app.feature_routes import router as feature_router
+from app.models import InterviewContextSnapshot
+from app.services.question_bank import active_questions, public_question_bank, seed_question_bank
+from app.services.candidate_context import resolve_context, prompt_context, mentions
+from app.services.rubrics import DEFAULT_RUBRIC
 
 
 def ensure_schema():
@@ -102,10 +107,20 @@ def ensure_schema():
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE interview_answers ADD COLUMN {name} {ddl}"))
 
+    # Question/rubric/reference snapshots can exceed MySQL TEXT's byte limit.
+    # Widen only these existing JSON columns; preserve every stored value.
+    if engine.dialect.name == "mysql":
+        columns = {c["name"]: c for c in inspect(engine).get_columns("interview_sessions")}
+        with engine.begin() as conn:
+            for name in ("questions_json", "final_report_json"):
+                if name in columns and str(columns[name]["type"]).upper() != "LONGTEXT":
+                    conn.execute(text(f"ALTER TABLE interview_sessions MODIFY COLUMN {name} LONGTEXT NULL"))
+
 
 ensure_schema()
 
-app = FastAPI(title="He Thong Mo Phong Phong Van", version="1.0.0")
+app = FastAPI(title="He Thong Mo Phong Phong Van", version="1.1.0")
+app.include_router(feature_router)
 logger = logging.getLogger(__name__)
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
@@ -467,17 +482,13 @@ def list_users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
 
 
 @app.get("/api/positions")
-def list_positions():
-    from app.questions import QUESTION_BANK
-
-    return {"positions": list(QUESTION_BANK.keys())}
+def list_positions(db: Session = Depends(get_db)):
+    return {"positions": list(public_question_bank(db))}
 
 
 @app.get("/api/questions")
-def list_question_bank():
-    from app.questions import QUESTION_BANK
-
-    return {"question_bank": QUESTION_BANK}
+def list_question_bank(db: Session = Depends(get_db)):
+    return {"question_bank": public_question_bank(db)}
 
 
 @app.get("/api/sessions")
@@ -531,37 +542,40 @@ def get_statistics(user: User = Depends(current_user), db: Session = Depends(get
 
 @app.post("/api/sessions", response_model=SessionOut)
 def create_session(body: SessionCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    context = resolve_context(db, user.id, body.job_description_id, body.job_description, body.use_candidate_context)
+    description = context["job_description"]
     generation_failed = False
-    try:
-        questions = generate_interview_questions_with_gemini(
-            body.position,
-            body.level,
-            job_description=body.job_description,
-        )
-    except GeminiQuestionGenerationError as exc:
-        logger.warning("Gemini question generation failed; starting with question bank (%s)", type(exc).__name__)
-        questions = None
-        generation_failed = True
-    if questions:
-        question_source = "gemini"
-    elif generation_failed:
-        question_source = "question_bank_fallback"
-    else:
-        question_source = "question_bank"
-    if questions is None:
-        questions = get_questions_for_position(body.position)
-    session = InterviewSession(
-        user_id=user.id,
-        candidate_name=body.candidate_name,
-        position=body.position,
-        level=body.level,
-        job_description=body.job_description.strip() or None,
-        questions_json=json.dumps(questions, ensure_ascii=False),
-        question_source=question_source,
-        total_questions=len(questions),
-        status="active",
-    )
+    questions = None
+    if body.question_mode == "ai":
+        try:
+            questions = generate_interview_questions_with_gemini(
+                body.position, body.level, job_description=description,
+                candidate_context=prompt_context(context),
+            )
+        except GeminiQuestionGenerationError as exc:
+            logger.warning("Gemini question generation failed; using managed bank (%s)", type(exc).__name__)
+            generation_failed = True
+    question_source = "gemini" if questions else "question_bank_fallback" if generation_failed else "question_bank"
+    if not questions:
+        questions = active_questions(db, body.position, body.level, body.difficulty)
+        # Bring JD requirements without CV evidence forward while retaining immutable question snapshots.
+        gaps = context["skills_to_verify"]
+        if gaps:
+            questions.sort(key=lambda q: -sum(mentions(" ".join(q["skills"] + q["keywords"]) + q["text"], skill) for skill in gaps))
+        if not questions:
+            raise HTTPException(422, "Chưa có câu hỏi đang hoạt động cho vị trí, trình độ và độ khó đã chọn.")
+    # Keep bank interviews bounded even when admins grow the catalog.
+    questions = questions[:10]
+    for q in questions:
+        q.setdefault("rubric", DEFAULT_RUBRIC)
+        q.setdefault("skills", [q["group"]])
+        q.setdefault("difficulty", body.difficulty or {"Intern": "Dễ", "Junior": "Trung bình"}.get(body.level, "Khó"))
+    session = InterviewSession(user_id=user.id, candidate_name=body.candidate_name, position=body.position,
+        level=body.level, job_description=description or None, questions_json=json.dumps(questions, ensure_ascii=False),
+        question_source=question_source, total_questions=len(questions), status="active")
     db.add(session)
+    db.flush()
+    db.add(InterviewContextSnapshot(session_id=session.id, context_json=json.dumps(context, ensure_ascii=False)))
     db.commit()
     db.refresh(session)
     return session
@@ -574,6 +588,23 @@ def get_session(session_id: int, user: User = Depends(current_user), db: Session
     return session
 
 
+@app.get("/api/sessions/{session_id}/progress")
+def get_session_progress(session_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    session = db.get(InterviewSession, session_id)
+    assert_session_access(session, user)
+    answered = sorted({
+        answer.question_index for answer in db.query(InterviewAnswer).filter(
+            InterviewAnswer.session_id == session_id
+        ).all() if answer.transcript.strip()
+    })
+    next_index = next((i for i in range(session.total_questions) if i not in answered), None)
+    return {
+        "session": SessionOut.model_validate(session).model_dump(mode="json"),
+        "answered_indices": answered,
+        "next_question_index": next_index,
+    }
+
+
 @app.get("/api/sessions/{session_id}/questions/{index}", response_model=QuestionOut)
 def get_question(session_id: int, index: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     session = db.get(InterviewSession, session_id)
@@ -582,7 +613,8 @@ def get_question(session_id: int, index: int, user: User = Depends(current_user)
     if index < 0 or index >= len(questions):
         raise HTTPException(404, "Question not found")
     q = questions[index]
-    return QuestionOut(index=index, group=q["group"], text=q["text"], total=len(questions))
+    return QuestionOut(index=index, group=q["group"], text=q["text"], total=len(questions),
+                       difficulty=q.get("difficulty", "Trung bình"), skills=q.get("skills", []), rubric=q.get("rubric", []))
 
 
 @app.post("/api/sessions/{session_id}/answers/evaluate", response_model=AnswerEvaluateOut)
@@ -597,7 +629,7 @@ def submit_and_evaluate(session_id: int, body: AnswerSubmit, user: User = Depend
         raise HTTPException(400, "Invalid question index")
 
     q = questions[body.question_index]
-    result = evaluate_answer(body.transcript, q.get("keywords", []), q["group"], body.audio_duration)
+    result = evaluate_answer(body.transcript, q.get("keywords", []), q["group"], body.audio_duration, rubric=q.get("rubric"))
     gemini_result = evaluate_answer_with_gemini(
         position=session.position,
         level=session.level,
@@ -608,6 +640,7 @@ def submit_and_evaluate(session_id: int, body: AnswerSubmit, user: User = Depend
         rule_score=result.question_score,
         rule_feedback=result.short_feedback,
         missing_keywords=result.missing_keywords,
+        reference_answer=q.get("sample_answer", ""), rubric=q.get("rubric"),
     )
     answer_summary = gemini_result.answer_summary if gemini_result and gemini_result.answer_summary else result.answer_summary
     short_feedback = gemini_result.short_feedback if gemini_result and gemini_result.short_feedback else result.short_feedback
@@ -752,11 +785,18 @@ def _render_html_report(report: dict, session_id: int) -> str:
     ov = report["overview"]
     rows = ""
     for r in report.get("per_question", []):
+        criteria = "<br>".join(f"{safe(c.get('description'))}: {safe(c.get('weight'))}%" for c in r.get("rubric", []))
         rows += f"""<tr>
           <td>{safe(r.get('stt'))}</td><td>{safe(r.get('group'))}</td><td>{safe(r.get('question'))}</td>
           <td>{safe(r.get('answer_summary'))}</td><td>{safe(r.get('content_score'))}</td><td>{safe(r.get('keyword_score'))}</td>
           <td>{safe(r.get('structure_score'))}</td><td>{safe(r.get('star_score'))}</td><td>{safe(r.get('question_score'))}</td>
-          <td>{safe(r.get('short_feedback'))}</td></tr>"""
+          <td>{safe(r.get('short_feedback'))}</td><td>{criteria}</td></tr>"""
+    learning_section = ""
+    if report.get("practice_tasks"):
+        items = "".join(f"<li><b>{safe(t.get('question'))}</b><p>{safe(t.get('instructions'))}</p>"
+                        f"<small>Mốc văn bản {safe(t.get('baseline_score'))}/100; mục tiêu {safe(t.get('target_score'))}/100</small></li>"
+                        for t in report["practice_tasks"])
+        learning_section = f"<h2>Bài luyện sau phiên</h2><ol>{items}</ol><p>Mở Luyện tập &amp; tiến bộ trong ứng dụng để nộp bài.</p>"
     return f"""<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/>
     <title>Bao cao phong van #{session_id}</title>
     <style>body{{font-family:Segoe UI,sans-serif;margin:2rem}}table{{border-collapse:collapse;width:100%}}
@@ -767,4 +807,4 @@ def _render_html_report(report: dict, session_id: int) -> str:
     <p>{safe(ov.get('overall_comment'))}</p>
     <h2>Chi tiết từng câu</h2><table><tr>
     <th>STT</th><th>Nhóm</th><th>Câu hỏi</th><th>Tóm tắt</th>
-    <th>Nội dung</th><th>Từ khóa</th><th>Cấu trúc</th><th>STAR</th><th>Điểm</th><th>Nhận xét</th></tr>{rows}</table></body></html>"""
+    <th>Nội dung</th><th>Từ khóa</th><th>Cấu trúc</th><th>STAR</th><th>Điểm</th><th>Nhận xét</th><th>Rubric đã dùng</th></tr>{rows}</table>{learning_section}</body></html>"""

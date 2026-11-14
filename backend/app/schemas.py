@@ -1,14 +1,23 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class SessionCreate(BaseModel):
+    @field_validator("candidate_name", "position", "level", mode="before")
+    @classmethod
+    def strip_required_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     candidate_name: str = Field(min_length=1, max_length=255)
     position: str = Field(default="Backend Developer", min_length=1, max_length=255)
     level: str = Field(default="Junior", min_length=1, max_length=64)
     job_description: str = Field(default="", max_length=12000)
+    job_description_id: int | None = Field(default=None, gt=0)
+    use_candidate_context: bool = False
+    question_mode: Literal["ai", "bank"] = "ai"
+    difficulty: Literal["Dễ", "Trung bình", "Khó"] | None = None
 
 
 class SessionOut(BaseModel):
@@ -24,6 +33,12 @@ class SessionOut(BaseModel):
     grade_label: str | None
     status: str
 
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def utc_dates(cls, value):
+        # Existing database datetimes are naive UTC; always include the offset on the wire.
+        return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
+
     model_config = {"from_attributes": True}
 
 
@@ -32,13 +47,21 @@ class QuestionOut(BaseModel):
     group: str
     text: str
     total: int
+    difficulty: str = "Trung bình"
+    skills: list[str] = Field(default_factory=list)
+    rubric: list[dict] = Field(default_factory=list)
 
 
 class AnswerSubmit(BaseModel):
-    question_index: int
+    question_index: int = Field(ge=0)
     transcript: str = Field(min_length=1, max_length=12000)
     answer_source: Literal["voice", "text_fallback"] = "voice"
-    audio_duration: float | None = None
+    audio_duration: float | None = Field(default=None, gt=0, le=3600, allow_inf_nan=False)
+
+    @field_validator("transcript", mode="before")
+    @classmethod
+    def strip_transcript(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class AnswerEvaluateOut(BaseModel):

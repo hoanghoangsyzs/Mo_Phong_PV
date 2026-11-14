@@ -24,6 +24,9 @@ export interface Session {
 }
 
 export interface Question {
+  difficulty?: string;
+  skills?: string[];
+  rubric?: RubricCriterion[];
   index: number;
   group: string;
   text: string;
@@ -48,6 +51,8 @@ export interface EvaluateResult {
 }
 
 export interface FinalReport {
+  practice_tasks?: Array<{id:number;question:string;instructions:string;baseline_score:number;target_score:number}>;
+  interview_context?: InterviewContext;
   session_info: Record<string, unknown>;
   overview: {
     total_score: number;
@@ -140,4 +145,68 @@ export interface AuthResponse {
   access_token: string;
   token_type: string;
   user: User;
+}
+
+export interface CandidateFacts {
+  position: string;
+  skills: string[];
+  projects: string[];
+  approved_at?: string;
+  source?: string;
+  notice?: string;
+}
+export interface InterviewContext {
+  job_description_truncated?: boolean;
+  candidate: CandidateFacts | null;
+  job_description_id: number | null;
+  job_title: string | null;
+  required_skills: string[];
+  matched_skills: string[];
+  skills_to_verify: string[];
+  notice: string;
+}
+export type RubricMetric = "focus_score" | "coherence_score" | "fluency_score" | "keyword_score" | "star_score" | "emotional_clarity_score";
+export interface RubricCriterion { metric: RubricMetric; weight: number; description: string; }
+export interface ManagedQuestion extends QuestionBankItem {
+  id: number;
+  revision: number;
+  position: string;
+  level: string;
+  skills: string[];
+  rubric: RubricCriterion[];
+  difficulty: "Dễ" | "Trung bình" | "Khó";
+  is_active: boolean;
+  sample_answer: string;
+  answer_tips: string[];
+}
+export type QuestionWrite = Omit<ManagedQuestion, "id" | "revision">;
+export interface PracticeTask {
+  id: number;
+  source_session_id: number;
+  position: string;
+  level: string;
+  question: QuestionBankItem & { skills?: string[]; rubric?: RubricCriterion[] };
+  baseline_score: number;
+  target_score: number;
+  focus_metric: string;
+  instructions: string;
+  status: "todo" | "practicing" | "completed";
+  comparison_key: string;
+  rubric_version: string;
+  attempt_count: number;
+  latest_score: number | null;
+  best_score: number | null;
+  attempts: Array<{ id: number; score: number; created_at: string; result: EvaluateResult & {feedback_source: string} }>;
+}
+export interface LearningProgress {
+  total_tasks: number;
+  completed_tasks: number;
+  total_attempts: number;
+  notice: string;
+  groups: Array<{
+    comparison_key: string; question: string; difficulty: string; skills: string[];
+    position: string; level: string; rubric_version: string;
+    baseline_score: number; latest_score: number; best_score: number; improvement: number;
+    points: Array<{ kind: "session_baseline" | "practice"; score: number; at: string }>;
+  }>;
 }

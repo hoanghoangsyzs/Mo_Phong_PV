@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  CandidateFacts, InterviewContext, ManagedQuestion, QuestionWrite, PracticeTask, LearningProgress,
   CandidateProfile,
   CVReview,
   DashboardStatistics,
@@ -25,11 +26,12 @@ export function setToken(token: string | null) {
   else sessionStorage.removeItem(TOKEN_KEY);
 }
 
-export async function synthesizeSpeech(text: string): Promise<Blob> {
+export async function synthesizeSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
   const response = await fetch(`${BASE}/tts`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ text }),
+    signal,
   });
   if (!response.ok) throw new Error("Speech synthesis unavailable");
   return response.blob();
@@ -86,6 +88,13 @@ function formatApiError(body: string, status: number): string {
       "Email already registered": "Email này đã được đăng ký.",
       "Invalid email or password": "Email hoặc mật khẩu không đúng.",
       "User is inactive": "Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.",
+      "Bạn cần duyệt thông tin CV trước khi dùng cho phỏng vấn.": "Hãy duyệt thông tin CV trong Hồ sơ ứng viên trước khi bật cá nhân hóa.",
+      "Không tìm thấy mô tả công việc của bạn.": "Mô tả công việc không còn tồn tại hoặc không thuộc tài khoản của bạn.",
+      "Chưa có câu hỏi đang hoạt động cho vị trí, trình độ và độ khó đã chọn.": "Chưa có câu hỏi phù hợp. Hãy đổi độ khó/trình độ hoặc nhờ admin bổ sung ngân hàng.",
+      "Câu hỏi đã được người khác sửa. Hãy tải lại trước khi lưu.": "Câu hỏi đã thay đổi. Tải lại ngân hàng và mở lại câu hỏi để tránh ghi đè.",
+      "Please answer every question before finalizing": "Bạn cần trả lời đủ các câu hỏi trước khi hoàn tất phiên.",
+      "Completed session has no saved report": "Phiên đã kết thúc nhưng chưa có báo cáo đã lưu. Hãy liên hệ quản trị viên.",
+      "Session is not active": "Phiên phỏng vấn hiện không hoạt động.",
       "Session not found": "Không tìm thấy buổi phỏng vấn.", "Not allowed": "Bạn không có quyền thực hiện thao tác này.",
       "Question not found": "Không tìm thấy câu hỏi.", "Session already completed": "Buổi phỏng vấn đã hoàn tất.",
       "Invalid question index": "Câu hỏi không hợp lệ.", "Report not ready": "Báo cáo chưa sẵn sàng.",
@@ -270,6 +279,10 @@ export async function createSession(body: {
   position: string;
   level: string;
   job_description?: string;
+  job_description_id?: number;
+  use_candidate_context?: boolean;
+  question_mode?: "ai" | "bank";
+  difficulty?: "Dễ" | "Trung bình" | "Khó";
 }): Promise<Session> {
   return json(
     await fetch(`${BASE}/sessions`, {
@@ -278,6 +291,12 @@ export async function createSession(body: {
       body: JSON.stringify(body),
     })
   );
+}
+
+export async function fetchSessionProgress(sessionId: number): Promise<{
+  session: Session; answered_indices: number[]; next_question_index: number | null;
+}> {
+  return json(await fetch(`${BASE}/sessions/${sessionId}/progress`, { headers: authHeaders() }));
 }
 
 export async function fetchQuestion(sessionId: number, index: number): Promise<Question> {
@@ -329,4 +348,43 @@ export async function downloadReport(sessionId: number, format: "json" | "csv" |
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function prepareCandidateCV(file: File, position: string): Promise<CandidateFacts> {
+  const form = new FormData();
+  form.append("cv_file", file);
+  form.append("position", position);
+  return json(await fetch(`${BASE}/cv/prepare`, { method: "POST", headers: authHeaders(), body: form }));
+}
+export async function fetchCandidateContext(): Promise<{context: CandidateFacts | null}> {
+  return json(await fetch(`${BASE}/candidate-context`, {headers: authHeaders()}));
+}
+export async function approveCandidateContext(body: Pick<CandidateFacts, "position" | "skills" | "projects"> & {approved: true}): Promise<{context: CandidateFacts}> {
+  return json(await fetch(`${BASE}/candidate-context`, {method: "PUT", headers: authHeaders({"Content-Type":"application/json"}), body: JSON.stringify(body)}));
+}
+export async function clearCandidateContext(): Promise<void> {
+  const res = await fetch(`${BASE}/candidate-context`, {method:"DELETE", headers:authHeaders()});
+  if (!res.ok) await json(res);
+}
+export async function previewInterviewContext(jobDescriptionId: string): Promise<InterviewContext> {
+  const query = jobDescriptionId ? `?job_description_id=${encodeURIComponent(jobDescriptionId)}` : "";
+  return json(await fetch(`${BASE}/interview-context${query}`, {headers:authHeaders()}));
+}
+export async function fetchAdminQuestions(): Promise<ManagedQuestion[]> {
+  return json(await fetch(`${BASE}/admin/questions`, {headers:authHeaders()}));
+}
+export async function addAdminQuestion(body: QuestionWrite): Promise<ManagedQuestion> {
+  return json(await fetch(`${BASE}/admin/questions`, {method:"POST", headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body)}));
+}
+export async function updateAdminQuestion(id: number, body: QuestionWrite & {revision: number}): Promise<ManagedQuestion> {
+  return json(await fetch(`${BASE}/admin/questions/${id}`, {method:"PUT", headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body)}));
+}
+export async function fetchPracticeTasks(): Promise<PracticeTask[]> {
+  return json(await fetch(`${BASE}/learning/tasks`, {headers:authHeaders()}));
+}
+export async function fetchLearningProgress(): Promise<LearningProgress> {
+  return json(await fetch(`${BASE}/learning/progress`, {headers:authHeaders()}));
+}
+export async function submitPracticeAttempt(id: number, transcript: string): Promise<PracticeTask> {
+  return json(await fetch(`${BASE}/learning/tasks/${id}/attempts`, {method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({transcript})}));
 }

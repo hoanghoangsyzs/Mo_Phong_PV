@@ -7,6 +7,7 @@ import {
   evaluateAnswer,
   fetchPositions,
   fetchQuestion,
+  fetchSessionProgress,
   fetchQuestionBank,
   fetchReport,
   fetchSessions,
@@ -18,6 +19,9 @@ import {
   register as registerApi,
   finalizeSession,
 } from "./api/client";
+import { InterviewContextPreview } from "./components/InterviewContextPreview";
+import { LearningPage } from "./components/LearningPage";
+import { QuestionAdminPage } from "./components/QuestionAdminPage";
 import { Avatar } from "./components/Avatar";
 import { FinalReportView } from "./components/FinalReportView";
 import { JobDescriptionsPage } from "./components/JobDescriptionsPage";
@@ -46,6 +50,8 @@ const SIDEBAR_ITEMS = [
   "Job Descriptions",
   "Prepared Answers",
   "Reports",
+  "Luyện tập & tiến bộ",
+  "Quản trị câu hỏi",
   "Account",
 ] as const;
 
@@ -59,6 +65,7 @@ type AppShellProps = {
 };
 
 function AppShell({ activePage, children, onNavigate, user }: AppShellProps) {
+  const visiblePages = SIDEBAR_ITEMS.filter(item => item !== "Quản trị câu hỏi" || user.role === "admin");
   return (
     <div className="dashboard-shell">
       <aside className="sidebar">
@@ -68,7 +75,7 @@ function AppShell({ activePage, children, onNavigate, user }: AppShellProps) {
         </div>
 
         <nav className="side-nav" aria-label="Main navigation">
-          {SIDEBAR_ITEMS.map((item) => (
+          {visiblePages.map((item) => (
             <button
               key={item}
               type="button"
@@ -95,6 +102,11 @@ function AppShell({ activePage, children, onNavigate, user }: AppShellProps) {
       <main className="workspace">
         <header className="topbar">
           <h1>{activePage}</h1>
+          <label className="mobile-navigation">Trang
+            <select aria-label="Điều hướng trang" value={activePage} onChange={(event) => onNavigate(event.target.value as Page)}>
+              {visiblePages.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
           <div className="topbar-actions">
             <span className="language-dot" aria-hidden />
             <span>VI</span>
@@ -432,6 +444,10 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }
 export default function App() {
   const speech = useSpeech();
   const stopListenRef = useRef<(() => void) | null>(null);
+  const runRef = useRef(0);
+  const busyRef = useRef(false);
+  const authGenerationRef = useRef(0);
+  const reportRequestRef = useRef(0);
 
   const [activePage, setActivePage] = useState<Page>("Mock Interview");
   const [user, setUser] = useState<User | null>(null);
@@ -448,6 +464,9 @@ export default function App() {
   const [position, setPosition] = useState("Backend Developer");
   const [level, setLevel] = useState("Junior");
   const [selectedJobDescriptionId, setSelectedJobDescriptionId] = useState("");
+  const [useCandidateContext, setUseCandidateContext] = useState(false);
+  const [questionMode, setQuestionMode] = useState<"ai" | "bank">("ai");
+  const [difficulty, setDifficulty] = useState<"" | "Dễ" | "Trung bình" | "Khó">("");
   const [session, setSession] = useState<Session | null>(null);
   const [phase, setPhase] = useState<InterviewPhase>("idle");
   const [question, setQuestion] = useState<Question | null>(null);
@@ -463,11 +482,13 @@ export default function App() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const refreshDashboard = useCallback(async () => {
+    const generation = authGenerationRef.current;
     const [nextStats, nextSessions, nextBank] = await Promise.allSettled([
       fetchStatistics(),
       fetchSessions(),
       fetchQuestionBank(),
     ]);
+    if (generation !== authGenerationRef.current) return;
     if (nextStats.status === "fulfilled") setStats(nextStats.value);
     if (nextSessions.status === "fulfilled") setSessions(nextSessions.value);
     if (nextBank.status === "fulfilled") setQuestionBank(nextBank.value);
@@ -489,14 +510,88 @@ export default function App() {
   }, [refreshDashboard, user]);
 
   useEffect(() => {
+    let canceled = false;
     if (user && activePage === "Mock Interview") {
-      fetchJobDescriptions().then(setJobDescriptions).catch(() => setJobDescriptions([]));
+      fetchPositions().then((items) => { if (!canceled) { setPositions(items); setPosition(previous => items.includes(previous) ? previous : items[0] || ""); } }).catch(() => {});
+      fetchJobDescriptions().then((items) => { if (!canceled) { setJobDescriptions(items); setSelectedJobDescriptionId(previous => items.some(item => String(item.id) === previous) ? previous : ""); } })
+        .catch(() => { if (!canceled) setJobDescriptions([]); });
     }
+    return () => { canceled = true; };
   }, [activePage, user]);
 
+  const resetInterview = useCallback(() => {
+    runRef.current += 1;
+    reportRequestRef.current += 1;
+    busyRef.current = false;
+    speech.stopListening(true);
+    speech.stopSpeaking();
+    stopListenRef.current = null;
+    setSession(null);
+    setQuestion(null);
+    setQuestionIndex(0);
+    setPhase("idle");
+    setTranscript("");
+    setFallbackText("");
+    setUseFallback(!speech.sttSupported);
+    setLastFeedback("");
+    setReport(null);
+    setSelectedReport(null);
+    setSelectedReportId(null);
+    setError(null);
+    setLoading(false);
+    setElapsedSeconds(0);
+  }, [speech.stopListening, speech.stopSpeaking, speech.sttSupported]);
+
+  const restoreInterview = useCallback(async (id: number) => {
+    resetInterview();
+    const run = runRef.current;
+    busyRef.current = true;
+    setLoading(true);
+    setActivePage("Mock Interview");
+    try {
+      const progress = await fetchSessionProgress(id);
+      if (run !== runRef.current) return;
+      setSession(progress.session);
+      if (progress.session.status === "completed") {
+        const saved = await fetchReport(id);
+        if (run !== runRef.current) return;
+        setReport(saved);
+        setPhase("FINAL_REPORT");
+      } else if (progress.next_question_index === null) {
+        const fin = await finalizeSession(id);
+        if (run !== runRef.current) return;
+        setReport(fin.report);
+        setSession((previous) => previous ? { ...previous, status: "completed" } : previous);
+        setPhase("FINAL_REPORT");
+        void refreshDashboard();
+      } else {
+        const q = await fetchQuestion(id, progress.next_question_index);
+        if (run !== runRef.current) return;
+        setQuestion(q);
+        setQuestionIndex(q.index);
+        setPhase("WAITING_ANSWER");
+      }
+    } catch (e) {
+      if (run !== runRef.current) return;
+      setError(errorText(e, "Không thể khôi phục phiên. Hãy thử lại từ lịch sử phỏng vấn."));
+    } finally {
+      if (run === runRef.current) { busyRef.current = false; setLoading(false); }
+    }
+  }, [resetInterview, refreshDashboard]);
+
   useEffect(() => {
-    if (!speech.sttSupported) setUseFallback(true);
-  }, [speech.sttSupported]);
+    if (!user) return;
+    const saved = sessionStorage.getItem(`interview_ai_active_${user.id}`);
+    if (saved && /^\d+$/.test(saved)) void restoreInterview(Number(saved));
+    return () => { runRef.current += 1; speech.stopListening(true); speech.stopSpeaking(); };
+  }, [user?.id, restoreInterview, speech.stopListening, speech.stopSpeaking]);
+
+  useEffect(() => {
+    if (!user || !session) return;
+    const key = `interview_ai_active_${user.id}`;
+    if (phase === "FINAL_REPORT") sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, String(session.id));
+  }, [user?.id, session?.id, phase]);
 
   useEffect(() => {
     if (!session || phase === "FINAL_REPORT") return;
@@ -510,9 +605,8 @@ export default function App() {
   }, [session?.id, session?.started_at, phase === "FINAL_REPORT"]);
 
   const handleAuthenticated = (nextUser: User) => {
-    setError(null);
-    setSession(null);
-    setReport(null);
+    authGenerationRef.current += 1;
+    resetInterview();
     setActivePage("Mock Interview");
     setUser(nextUser);
     setName(nextUser.name);
@@ -520,25 +614,29 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    authGenerationRef.current += 1;
+    resetInterview();
     logoutApi();
     setUser(null);
-    setSession(null);
-    setReport(null);
+    setJobDescriptions([]);
+    setSelectedJobDescriptionId("");
+    setUseCandidateContext(false);
     setStats(null);
     setSessions([]);
     setActivePage("Mock Interview");
   };
 
-  const loadAndAsk = useCallback(async (sid: number, idx: number) => {
+  const loadAndAsk = useCallback(async (sid: number, idx: number, run = runRef.current) => {
     const q = await fetchQuestion(sid, idx);
+    if (run !== runRef.current) return;
     setQuestion(q);
     setQuestionIndex(idx);
     setTranscript("");
     setFallbackText("");
     setPhase("AI_ASKING");
-    try { await speech.speak(q.text); } catch { /* TTS fallback */ }
-    setPhase("WAITING_ANSWER");
-  }, [speech]);
+    const completed = await speech.speak(q.text);
+    if (completed && run === runRef.current) setPhase("WAITING_ANSWER");
+  }, [speech.speak]);
   if (!authChecked) {
     return <div className="auth-page"><section className="auth-card"><h1>Đang kiểm tra phiên đăng nhập...</h1></section></div>;
   }
@@ -547,7 +645,15 @@ export default function App() {
     return <AuthPage onAuthenticated={handleAuthenticated} />;
   }
   const navigate = (page: Page) => {
+    if (page !== "Mock Interview" && phase === "RECORDING") {
+      setPhase("TRANSCRIBING");
+      speech.stopListening();
+      stopListenRef.current = null;
+    }
+    reportRequestRef.current += 1;
+    setError(null);
     setActivePage(page);
+    if (["Overview", "Prepared Answers", "Interview Records", "Reports"].includes(page)) void refreshDashboard();
     if (page !== "Reports") {
       setSelectedReport(null);
       setSelectedReportId(null);
@@ -555,14 +661,18 @@ export default function App() {
   };
 
   const openReport = async (item: Session) => {
+    if (busyRef.current) return;
+    if (item.status === "active") { await restoreInterview(item.id); return; }
+    const request = ++reportRequestRef.current;
+    setError(null);
     setActivePage("Reports");
     setSelectedReportId(item.id);
     setSelectedReport(null);
     try {
       const nextReport = await fetchReport(item.id);
-      setSelectedReport(nextReport);
+      if (request === reportRequestRef.current) setSelectedReport(nextReport);
     } catch (e) {
-      setError(errorText(e, "Báo cáo chưa sẵn sàng."));
+      if (request === reportRequestRef.current) setError(errorText(e, "Báo cáo chưa sẵn sàng."));
     }
   };
 
@@ -575,40 +685,54 @@ export default function App() {
 
 
   const startInterview = async () => {
+    if (busyRef.current) return;
     if (!name.trim()) { setError("Vui lòng nhập họ tên ứng viên"); return; }
     setError(null);
+    const run = ++runRef.current;
+    busyRef.current = true;
     setLoading(true);
     try {
-      const selectedDescription = jobDescriptions.find((item) => String(item.id) === selectedJobDescriptionId);
-      const jobContext = selectedDescription
-        ? [selectedDescription.title, selectedDescription.company, selectedDescription.description, selectedDescription.requirements]
-          .filter(Boolean).join("\n")
-        : "";
-      const s = await createSession({ candidate_name: name.trim(), position, level, job_description: jobContext });
+      const s = await createSession({ candidate_name: name.trim(), position, level,
+        ...(selectedJobDescriptionId ? {job_description_id:Number(selectedJobDescriptionId)} : {}),
+        use_candidate_context:useCandidateContext, question_mode:questionMode,
+        ...(questionMode === "bank" && difficulty ? {difficulty} : {}),
+      });
+      if (run !== runRef.current) return;
+      sessionStorage.setItem(`interview_ai_active_${user.id}`, String(s.id));
       setSession(s);
+      setQuestion(null);
       setReport(null);
       setLastFeedback("");
       setActivePage("Mock Interview");
       setPhase("AI_ASKING");
       const welcome = `Xin chào ${s.candidate_name}, chào mừng bạn đến với buổi phỏng vấn thử vị trí ${s.position} hôm nay. Tôi là AI Interviewer và sẽ đồng hành cùng bạn trong buổi phỏng vấn này. Tôi sẽ lần lượt đặt ${s.total_questions} câu hỏi để tìm hiểu kiến thức và cách bạn giải quyết vấn đề. Bạn cứ thoải mái chia sẻ theo suy nghĩ của mình nhé. Nếu đã sẵn sàng, chúng ta cùng bắt đầu nào!`;
-      try { await speech.speak(welcome); } catch { /* continue with the written interview if TTS is unavailable */ }
-      await loadAndAsk(s.id, 0);
+      const completed = await speech.speak(welcome);
+      if (!completed || run !== runRef.current) return;
+      await loadAndAsk(s.id, 0, run);
       refreshDashboard();
     } catch (e) {
-      setError(errorText(e, "Không tạo được phiên."));
+      if (run === runRef.current) setError(errorText(e, "Không tạo được phiên. Bạn có thể mở lại từ lịch sử."));
     } finally {
-      setLoading(false);
+      if (run === runRef.current) { busyRef.current = false; setLoading(false); }
     }
   };
 
   const replayQuestion = async () => {
-    if (!question) return;
+    if (!question || busyRef.current || !["WAITING_ANSWER", "REVIEW_TRANSCRIPT"].includes(phase)) return;
+    const run = runRef.current;
+    const returnPhase = phase;
+    busyRef.current = true;
     setPhase("AI_ASKING");
-    try { await speech.speak(question.text); } catch { /* ignore */ }
-    setPhase("WAITING_ANSWER");
+    const completed = await speech.speak(question.text);
+    if (run === runRef.current) {
+      busyRef.current = false;
+      if (completed) setPhase(returnPhase);
+    }
   };
 
   const startAnswer = () => {
+    if (busyRef.current || !["WAITING_ANSWER", "REVIEW_TRANSCRIPT"].includes(phase)) return;
+    const run = runRef.current;
     // Pressing the microphone explicitly switches from text fallback to voice.
     setUseFallback(false);
     setFallbackText("");
@@ -616,28 +740,35 @@ export default function App() {
     setError(null);
     setPhase("RECORDING");
     stopListenRef.current = speech.startListening(
-      (text) => setTranscript(text),
+      (text) => { if (run === runRef.current) setTranscript(text); },
       (err) => {
+        if (run !== runRef.current) return;
         setError(`Micro/STT: ${err}. Bạn có thể dùng nhập text bên dưới.`);
         setUseFallback(true);
         setPhase("REVIEW_TRANSCRIPT");
-      }
+      },
+      () => {
+        if (run !== runRef.current) return;
+        stopListenRef.current = null;
+        setPhase("REVIEW_TRANSCRIPT");
+      },
     );
   };
 
   const stopRecording = () => {
+    if (phase !== "RECORDING") return;
+    setPhase("TRANSCRIBING");
     stopListenRef.current?.();
     stopListenRef.current = null;
-    speech.stopListening();
-    setPhase("TRANSCRIBING");
-    setTimeout(() => setPhase("REVIEW_TRANSCRIPT"), 400);
   };
 
   const confirmAnswer = async () => {
-    if (!session || !question) return;
+    if (!session || !question || busyRef.current || phase !== "REVIEW_TRANSCRIPT") return;
+    const run = runRef.current;
     const text = (useFallback ? fallbackText : transcript).trim();
     if (!text) { setError("Câu trả lời không được để trống"); return; }
     setError(null);
+    busyRef.current = true;
     setPhase("EVALUATING");
     setLoading(true);
     try {
@@ -648,13 +779,17 @@ export default function App() {
         answer_source: useFallback ? "text_fallback" : "voice",
         audio_duration: duration,
       });
+      if (run !== runRef.current) return;
       setLastFeedback(result.spoken_feedback);
       setPhase("AI_FEEDBACK_SPEAKING");
-      try { await speech.speak(result.spoken_feedback); } catch { /* ignore */ }
+      const completed = await speech.speak(result.spoken_feedback);
+      if (!completed || run !== runRef.current) return;
       const next = questionIndex + 1;
       if (next >= question.total) {
         const fin = await finalizeSession(session.id);
+        if (run !== runRef.current) return;
         setReport(fin.report);
+        setSession((previous) => previous ? { ...previous, status: "completed" } : previous);
         setPhase("FINAL_REPORT");
         refreshDashboard();
         const overview = fin.report.overview;
@@ -668,13 +803,15 @@ export default function App() {
         const spokenClosing = `Chúc mừng ${session.candidate_name}, bạn đã hoàn thành buổi phỏng vấn thử cho vị trí ${session.position}. ${score} ${thanks}${reportClosing} Buổi phỏng vấn của chúng ta đến đây là kết thúc. Chúc bạn tự tin và thành công!`;
         try { await speech.speak(spokenClosing); } catch { /* report remains available on screen */ }
       } else {
-        await loadAndAsk(session.id, next);
+        await loadAndAsk(session.id, next, run);
       }
     } catch (e) {
-      setError(errorText(e, "Lỗi đánh giá."));
-      setPhase("REVIEW_TRANSCRIPT");
+      if (run === runRef.current) {
+        setError(errorText(e, "Lỗi đánh giá. Bạn có thể gửi lại hoặc khôi phục từ lịch sử."));
+        setPhase("REVIEW_TRANSCRIPT");
+      }
     } finally {
-      setLoading(false);
+      if (run === runRef.current) { busyRef.current = false; setLoading(false); }
     }
   };
 
@@ -698,7 +835,10 @@ export default function App() {
               <label>Vị trí luyện tập<select value={position} onChange={(e) => setPosition(e.target.value)}>{positions.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
               <label>Trình độ<select value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
               <label>Mô tả công việc (tùy chọn)<select value={selectedJobDescriptionId} onChange={(e) => setSelectedJobDescriptionId(e.target.value)}><option value="">Không chọn mô tả đã lưu</option>{jobDescriptions.map((item) => <option key={item.id} value={item.id}>{item.title}{item.company ? ` · ${item.company}` : ""}</option>)}</select></label>
+              <label>Nguồn câu hỏi<select value={questionMode} onChange={e=>setQuestionMode(e.target.value as "ai" | "bank")}><option value="ai">AI theo CV/JD, có dự phòng ngân hàng</option><option value="bank">Ngân hàng câu hỏi đã duyệt</option></select></label>
+              {questionMode === "bank" && <label>Độ khó<select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)}><option value="">Mọi độ khó</option><option>Dễ</option><option>Trung bình</option><option>Khó</option></select></label>}
             </div>
+            <InterviewContextPreview jobDescriptionId={selectedJobDescriptionId} enabled={useCandidateContext} onChange={setUseCandidateContext} onPrepare={()=>navigate("Resumes")} />
             {error && <p className="error">{error}</p>}
             <button className="btn primary start-btn" type="button" disabled={loading} onClick={startInterview}>Bắt đầu mock interview</button>
           </div>
@@ -726,14 +866,16 @@ export default function App() {
           </div>
           {phase !== "FINAL_REPORT" && <><div className="video-grid"><section className="call-card"><span className="pill pill--blue">AI HOST</span><Avatar mode={avatarMode()} /><div className="participant-label"><strong>AI Interviewer</strong><small>{phase === "AI_ASKING" ? "Đang đặt câu hỏi" : phase === "RECORDING" ? "Đang lắng nghe" : "Người phỏng vấn AI"}</small></div></section><UserCamera statusLabel="Ứng viên" recordingActive={phase === "RECORDING"} canRecord={phase === "WAITING_ANSWER" || phase === "RECORDING" || phase === "REVIEW_TRANSCRIPT"} onToggleRecording={phase === "RECORDING" ? stopRecording : startAnswer} /></div><p className="privacy-note">Micro chỉ dùng để nhận diện câu trả lời; camera không bắt buộc.</p></>}
           <div className="interview-main">
-            {phase !== "FINAL_REPORT" && question && <><div className="question-meta"><p className="meta">CÂU {questionIndex + 1} / {question.total}</p><span>{question.group}</span></div><section className="question-stage question-stage--live"><div className="panel-heading"><span className="pill pill--blue">AI INTERVIEWER</span><button type="button" className="question-replay" onClick={replayQuestion} disabled={phase === "EVALUATING"} aria-label="Nghe lại câu hỏi">↻ <span>Nghe lại</span></button></div><h2>{question.text}</h2><p className="question-hint">Bạn có thể chia sẻ cách suy nghĩ, kinh nghiệm và mong muốn của mình. Không cần trả lời theo khuôn mẫu.</p></section></>}
+            {phase !== "FINAL_REPORT" && question && <><div className="question-meta"><p className="meta">CÂU {questionIndex + 1} / {question.total}</p><span>{question.group}</span></div><section className="question-stage question-stage--live"><div className="panel-heading"><span className="pill pill--blue">AI INTERVIEWER</span><button type="button" className="question-replay" onClick={replayQuestion} disabled={loading || !["WAITING_ANSWER", "REVIEW_TRANSCRIPT"].includes(phase)} aria-label="Nghe lại câu hỏi">↻ <span>Nghe lại</span></button></div><h2>{question.text}</h2>{question.difficulty && <p className="muted">{question.difficulty}{question.skills?.length ? ` · ${question.skills.join(", ")}` : ""}</p>}{!!question.rubric?.length && <details><summary>Tiêu chí đánh giá câu hỏi</summary><ul>{question.rubric.map(r=><li key={r.metric}>{r.description}: {r.weight}%</li>)}</ul></details>}<p className="question-hint">Bạn có thể chia sẻ cách suy nghĩ, kinh nghiệm và mong muốn của mình. Không cần trả lời theo khuôn mẫu.</p></section></>}
+            {phase === "WAITING_ANSWER" && <button type="button" className="btn secondary" disabled={loading} onClick={() => { setUseFallback(true); setFallbackText(transcript); setPhase("REVIEW_TRANSCRIPT"); }}>Nhập câu trả lời bằng văn bản</button>}
             {phase === "WAITING_ANSWER" && <div className="answer-prompt"><span className="answer-prompt__dot" /><div><strong>Đến lượt bạn</strong><p>Nhấn biểu tượng micro trên khung hình để bắt đầu trả lời.</p></div></div>}
             {phase === "RECORDING" && <div className="card transcript-card"><div className="answer-live-heading"><h3>Đang lắng nghe câu trả lời</h3><span className="recording-indicator">ĐANG GHI ÂM</span></div><p className="transcript transcript--live">{transcript || "Hãy bắt đầu nói, nội dung sẽ xuất hiện tại đây..."}</p></div>}
             {phase === "REVIEW_TRANSCRIPT" && <div className="card transcript-card"><h3>Transcript — kiểm tra trước khi gửi</h3>{useFallback ? <><p className="muted">Nhận diện giọng nói chưa hoạt động. Bạn có thể nhập câu trả lời ở đây hoặc nhấn biểu tượng micro để thử lại.</p><textarea rows={5} value={fallbackText} onChange={(e) => setFallbackText(e.target.value)} placeholder="Nhập câu trả lời của bạn" /></> : <><p className="transcript">{transcript || "(Chưa có nội dung — nhấn biểu tượng micro để ghi âm lại)"}</p><button type="button" className="btn secondary" onClick={() => { setFallbackText(transcript); setUseFallback(true); }}>Sửa hoặc nhập bằng bàn phím</button></>}</div>}
             {lastFeedback && phase !== "FINAL_REPORT" && phase !== "AI_ASKING" && <p className="feedback-hint"><small>Nhận xét vừa rồi: {lastFeedback}</small></p>}
             {error && <p className="error">{error}</p>}
             {phase !== "FINAL_REPORT" && <div className="control-panel">{(phase === "WAITING_ANSWER" || phase === "REVIEW_TRANSCRIPT") && <button type="button" className="btn secondary" onClick={replayQuestion}>Nghe lại câu hỏi</button>}{phase === "REVIEW_TRANSCRIPT" && <button type="button" className="btn primary" onClick={confirmAnswer} disabled={loading}>Xác nhận câu trả lời</button>}</div>}
-            {phase === "FINAL_REPORT" && report && <FinalReportView sessionId={session.id} report={report} />}
+            {phase === "FINAL_REPORT" && report && <><button type="button" className="btn primary" onClick={() => { sessionStorage.removeItem(`interview_ai_active_${user.id}`); resetInterview(); }}>Luyện phiên mới</button><FinalReportView sessionId={session.id} report={report} onOpenLearning={()=>navigate("Luyện tập & tiến bộ")} /></>}
+            {(error || !question) && phase !== "FINAL_REPORT" && !loading && <button type="button" className="btn secondary" onClick={() => restoreInterview(session.id)}>Thử khôi phục phiên</button>}
           </div>
           {!speech.ttsSupported && <p className="warn">Không có dịch vụ đọc tiếng nói khả dụng — câu hỏi vẫn hiển thị bằng chữ.</p>}
         </>
@@ -748,9 +890,14 @@ export default function App() {
   if (activePage === "Job Descriptions") content = <JobDescriptionsPage />;
   if (activePage === "Prepared Answers") content = <PreparedAnswersPage bank={questionBank} />;
   if (activePage === "Reports") content = <ReportsPage sessions={sessions} selectedReport={selectedReport} selectedReportId={selectedReportId} onOpenReport={openReport} />;
+  if (activePage === "Luyện tập & tiến bộ") content = <LearningPage />;
+  if (activePage === "Quản trị câu hỏi") content = user.role === "admin" ? <QuestionAdminPage /> : <p role="alert" className="error">Chỉ quản trị viên được truy cập ngân hàng câu hỏi.</p>;
   if (activePage === "Account") content = <AccountPage user={user} onLogout={handleLogout} />;
 
-  return <AppShell activePage={activePage} onNavigate={navigate} user={user}>{content}</AppShell>;
+  return <AppShell activePage={activePage} onNavigate={navigate} user={user}>
+    {activePage !== "Mock Interview" && error && <p className="error" role="alert">{error}</p>}
+    {content}
+  </AppShell>;
 }
 
 

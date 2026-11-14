@@ -17,6 +17,7 @@ interface SpeechRecognition extends EventTarget {
   stop(): void;
   onresult: ((ev: SpeechRecognitionEvent) => void) | null;
   onerror: ((ev: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
 }
 
 interface SpeechRecognitionEvent extends Event {

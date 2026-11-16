@@ -1,169 +1,290 @@
 # Hệ thống mô phỏng phỏng vấn giọng nói
 
-Phỏng vấn hai chiều: AI đọc câu hỏi (TTS) → ứng viên trả lời (STT/micro) → nhận xét ngắn bằng giọng nói → báo cáo chi tiết cuối buổi.
+Ứng dụng web hỗ trợ luyện phỏng vấn: tạo câu hỏi theo vị trí và trình độ, nghe câu hỏi bằng giọng nói, trả lời qua micro hoặc nhập văn bản, nhận phản hồi và xem báo cáo cuối phiên. Hệ thống kết nối thông tin CV đã duyệt với mô tả công việc (JD), giao bài luyện sau phỏng vấn và cho phép quản trị ngân hàng câu hỏi.
 
-## Cấu trúc
+- **Website:** [Mô phỏng phỏng vấn](https://hoanghoangsyzs.github.io/Mo_Phong_PV/)
+- **Mã nguồn:** [hoanghoangsyzs/Mo_Phong_PV](https://github.com/hoanghoangsyzs/Mo_Phong_PV)
+- **Backend triển khai:** <https://mo-phong-pv.onrender.com>
 
-- `backend/` — FastAPI + SQLAlchemy (SQLite local; MySQL qua `DATABASE_URL` khi deploy)
-- `frontend/` — React + Vite, Web Speech API (TTS/STT), fallback nhập text
+> Điểm số phục vụ luyện tập và tham khảo. Điểm phỏng vấn được tính bằng thuật toán dựa trên transcript; Gemini hỗ trợ tạo câu hỏi và phản hồi, không quyết định điểm phỏng vấn.
 
-## Chạy nhanh
+## Mục lục
 
-```bash
-start-all.bat
+- [Chức năng](#chức-năng)
+- [Công nghệ và cấu trúc](#công-nghệ-và-cấu-trúc)
+- [Cài đặt và chạy local](#cài-đặt-và-chạy-local)
+- [Cấu hình môi trường](#cấu-hình-môi-trường)
+- [Hướng dẫn sử dụng](#hướng-dẫn-sử-dụng)
+- [Cơ chế chấm điểm](#cơ-chế-chấm-điểm)
+- [API chính](#api-chính)
+- [Kiểm thử](#kiểm-thử)
+- [Triển khai](#triển-khai)
+- [Dữ liệu và giới hạn](#dữ-liệu-và-giới-hạn)
+
+## Chức năng
+
+### Tài khoản và dữ liệu cá nhân
+
+- Đăng ký, đăng nhập bằng email/mật khẩu; hỗ trợ đăng nhập Google khi cấu hình OAuth.
+- Phân quyền `user` và `admin`; người dùng chỉ truy cập dữ liệu cá nhân và phiên của mình.
+- Quản lý hồ sơ ứng viên, JD và câu trả lời đã chuẩn bị.
+- Xem lịch sử, thống kê và báo cáo; admin xem thêm danh sách người dùng và thống kê toàn hệ thống.
+
+### Phỏng vấn bằng giọng nói hoặc văn bản
+
+- Chọn vị trí, trình độ, độ khó và nguồn câu hỏi: Gemini hoặc ngân hàng câu hỏi.
+- Phát câu hỏi/nhận xét bằng TTS; nhận dạng lời nói bằng Web Speech API hoặc nhập văn bản trực tiếp.
+- Cho phép kiểm tra, chỉnh transcript trước khi gửi; thời lượng trả lời dừng tính khi kết thúc thu, không cộng thời gian sửa transcript.
+- Chấm từng câu, tổng kết phiên và xuất báo cáo JSON, CSV hoặc HTML.
+- Chỉ hoàn tất khi đã trả lời đủ; từ chối câu trả lời chỉ có khoảng trắng. Gọi tổng kết lại trả báo cáo đã lưu và giữ thời điểm kết thúc.
+- Luyện phiên mới hoặc tiếp tục phiên đang diễn ra. Tải lại trong cùng tab khôi phục phiên theo tài khoản bằng `sessionStorage`; có thể mở phiên đang diễn ra từ lịch sử. Phần trả lời chưa gửi chưa được lưu.
+- Có menu chọn trang trên thiết bị di động.
+
+### Kết nối CV + JD với phiên phỏng vấn
+
+- Tải CV PDF, DOCX hoặc TXT, tối đa **10 MB**. Đánh giá CV bằng Gemini để nhận góp ý theo vị trí và JD.
+- Trích kỹ năng/dự án để người dùng kiểm tra, sửa và xác nhận trước khi lưu. Khi không có Gemini, có thể dùng trích xuất cục bộ hoặc nhập thủ công.
+- Chọn JD đã lưu và dùng thông tin CV đã duyệt để xem các từ khóa trùng khớp, yêu cầu cần xác minh thêm và tạo ngữ cảnh phỏng vấn.
+- Chế độ AI tạo câu hỏi theo ngữ cảnh; chế độ ngân hàng ưu tiên những câu đã có liên quan đến ngữ cảnh.
+- Lưu bản chụp ngữ cảnh và câu hỏi của phiên; chỉnh CV, JD hoặc ngân hàng sau đó không thay đổi phiên cũ.
+
+### Bài luyện và theo dõi tiến bộ
+
+- Sau khi hoàn tất phiên mới, tạo tối đa **ba bài luyện** từ các câu có điểm thấp nhất.
+- Cung cấp hướng dẫn và đáp án tham chiếu; lưu các lượt nộp và đánh dấu đạt khi người dùng đạt điểm mục tiêu.
+- Tính lại điểm mốc theo chế độ văn bản để so sánh với lượt luyện cùng chế độ.
+- Chỉ nhóm tiến bộ khi câu hỏi, phiên bản, rubric, độ khó, vị trí và trình độ tương đương; không dùng trung bình các phiên ngẫu nhiên để kết luận cải thiện.
+
+### Quản trị ngân hàng câu hỏi
+
+- Admin thêm/sửa nội dung, vị trí, trình độ, nhóm, kỹ năng, từ khóa, độ khó, gợi ý, đáp án tham chiếu và rubric.
+- Trọng số rubric phải có tổng **100%**; có thể ngừng sử dụng câu hỏi cho phiên mới bằng cách tắt trạng thái hoạt động.
+- Kiểm tra phiên bản khi cập nhật để tránh ghi đè thay đổi của người khác.
+- Ngân hàng mẫu được nạp vào database một lần; câu đã ngừng dùng không tự được kích hoạt lại.
+- Phiên phỏng vấn và bài luyện giữ bản chụp câu hỏi/rubric đã sử dụng.
+
+## Công nghệ và cấu trúc
+
+- **Frontend:** React 19, TypeScript 5.7, Vite 6, Web Speech API.
+- **Backend:** Python, FastAPI, Pydantic, SQLAlchemy, Uvicorn.
+- **Database:** SQLite khi chạy local; hỗ trợ MySQL qua PyMySQL.
+- **Dịch vụ tùy chọn:** Gemini (câu hỏi, phản hồi, xử lý CV), ElevenLabs (TTS), Google OAuth.
+- **Triển khai:** GitHub Pages cho frontend; Render cho backend; MySQL trên dịch vụ database riêng.
+
+```text
+Mo_Phong_PV/
+├── backend/
+│   ├── app/
+│   │   ├── main.py               # API, phiên phỏng vấn, CV, báo cáo
+│   │   ├── auth.py               # Xác thực và phân quyền
+│   │   ├── database.py           # Kết nối database, nạp .env
+│   │   ├── models.py             # Mô hình dữ liệu
+│   │   ├── schemas.py            # Kiểm tra dữ liệu API
+│   │   ├── feature_routes.py     # CV + JD, bài luyện, quản trị câu hỏi
+│   │   ├── feature_schemas.py
+│   │   └── services/             # Gemini, chấm điểm, CV, rubric, bài luyện
+│   ├── tests/
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx              # Giao diện và luồng ứng dụng
+│   │   ├── api/                 # Gọi backend
+│   │   ├── components/          # Các trang và thành phần giao diện
+│   │   └── hooks/useSpeech.ts   # Điều phối STT/TTS
+│   ├── tests/
+│   ├── package.json
+│   └── .env.example
+├── .github/workflows/deploy-pages.yml
+├── start-all.bat
+├── start-backend.bat
+├── start-frontend.bat
+├── HUONG_DAN_RUN.md
+└── TRIEN_KHAI_DOMAIN.md
 ```
 
-Hoặc chạy riêng từng phần:
+Frontend gọi REST API của backend; backend quản lý xác thực, dữ liệu và chấm điểm, đồng thời gọi dịch vụ AI khi được cấu hình. Nhận dạng giọng nói chạy qua trình duyệt; ElevenLabs được gọi từ backend để giữ API key phía máy chủ.
 
-```bash
-start-backend.bat
-start-frontend.bat
+## Cài đặt và chạy local
+
+### Yêu cầu
+
+- Python **3.10 trở lên**.
+- Node.js **20 trở lên**, npm.
+- Chrome hoặc Edge để thử nhận dạng giọng nói; cho phép quyền micro. Chức năng micro yêu cầu HTTPS hoặc `localhost`.
+
+### 1. Lấy mã nguồn
+
+```powershell
+git clone https://github.com/hoanghoangsyzs/Mo_Phong_PV.git
+cd Mo_Phong_PV
 ```
 
-## Chạy backend thủ công
+### 2. Cài và chạy backend
 
-```bash
+Chạy tại thư mục gốc của repository:
+
+```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-## Chạy frontend thủ công
+Không cần kích hoạt virtual environment nếu gọi trực tiếp Python như trên. Mặc định backend dùng SQLite và tạo `backend/interview.db` khi chạy từ thư mục `backend`. Không cần khóa AI để luyện bằng ngân hàng câu hỏi và chấm điểm cơ bản.
 
-```bash
+- API: <http://127.0.0.1:8000/api/health>
+- Tài liệu API tương tác: <http://127.0.0.1:8000/docs>
+
+### 3. Cài và chạy frontend
+
+Mở terminal khác tại thư mục gốc repository:
+
+```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Mở http://localhost:5173 hoặc http://127.0.0.1:5173. Frontend proxy `/api` sang backend `http://127.0.0.1:8000`.
+Mở <http://localhost:5173>. Khi chạy local, Vite chuyển tiếp `/api` sang `http://127.0.0.1:8000`; hãy để `VITE_API_BASE_URL` chưa được đặt để dùng proxy này.
 
-## Triển khai online
+Sau khi cài xong môi trường, trên Windows có thể dùng `start-all.bat` để mở cả hai phần, hoặc `start-backend.bat` và `start-frontend.bat` để chạy riêng.
 
-GitHub Pages có thể host frontend; backend FastAPI và cơ sở dữ liệu MySQL cần chạy trên các dịch vụ riêng. Xem [TRIEN_KHAI_DOMAIN.md](TRIEN_KHAI_DOMAIN.md) để cấu hình biến môi trường, CORS, GitHub Pages và domain.
+## Cấu hình môi trường
 
-**Lưu ý:** Micro và STT/TTS hoạt động tốt nhất trên **Chrome/Edge**, trang **HTTPS** hoặc `localhost`.
+Backend đọc `backend/.env`; biến do dịch vụ hosting cung cấp được ưu tiên. Frontend đọc các biến `VITE_*` khi khởi động Vite hoặc build. **Không commit `.env`, API key, mật khẩu database hay token thật.** Biến `VITE_*` được đưa vào mã frontend nên không dùng để chứa bí mật.
 
-## Luồng nghiệp vụ
+### Backend
 
-1. AI avatar + TTS câu hỏi
-2. Chờ trả lời → ghi âm → STT → xác nhận transcript
-3. Chấm điểm + TTS nhận xét ngắn (1–3 câu)
-4. Hết câu → báo cáo tổng hợp + TTS tổng kết
-5. Xuất JSON / CSV / HTML
+Có thể tham khảo `backend/.env.example` và `backend/.env.production.example`. Khi sao chép file mẫu, hãy thay giá trị mẫu hoặc để trống dịch vụ chưa sử dụng.
+
+- `APP_ENV`: đặt `production` khi triển khai.
+- `APP_SECRET_KEY`: khóa ký token; ở production bắt buộc dùng giá trị ngẫu nhiên ít nhất 32 ký tự.
+- `AUTH_TOKEN_TTL_SECONDS`: thời hạn token, mặc định `86400` giây.
+- `DATABASE_URL`: bỏ trống cấu hình này bằng cách **không khai báo biến** để dùng SQLite mặc định; MySQL dùng dạng `mysql+pymysql://USER:PASSWORD@HOST:3306/DATABASE?charset=utf8mb4`.
+- `CORS_ORIGINS`: danh sách origin frontend, phân tách bằng dấu phẩy. Với website hiện tại: `https://hoanghoangsyzs.github.io`, không kèm đường dẫn `/Mo_Phong_PV/`.
+- `ADMIN_BOOTSTRAP_TOKEN`: mã tùy chọn để tạo admin đầu tiên một lần; gỡ khỏi môi trường sau khi tạo admin.
+- `GOOGLE_CLIENT_ID`: OAuth Client ID nếu dùng đăng nhập Google.
+- `GEMINI_API_KEY`, `GEMINI_MODEL`: bật Gemini; đặt model mà API key của bạn được phép sử dụng. Giá trị mặc định trong mã/file mẫu là `gemini-3.5-flash-lite`.
+- `GEMINI_TIMEOUT_SECONDS`: thời gian chờ Gemini thông thường, mặc định `45` giây.
+- `GEMINI_QUESTION_TIMEOUT_SECONDS`: thời gian chờ tạo câu hỏi, mặc định `20` giây.
+- `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`: TTS tùy chọn; model mặc định `eleven_flash_v2_5`.
+
+`GET /api/health` trả `gemini_enabled` để cho biết đã có cấu hình Gemini; giá trị `true` **không chứng minh** API key/model gọi dịch vụ thành công. Cần kiểm tra một thao tác AI thực tế.
+
+Khi Gemini không khả dụng hoặc quá thời gian tạo câu hỏi, hệ thống dùng ngân hàng câu hỏi và hiển thị nguồn câu hỏi. Nhận xét có phương án cục bộ; riêng đánh giá CV bằng Gemini cần dịch vụ AI khả dụng. TTS có phương án giọng đọc của trình duyệt khi không dùng được ElevenLabs.
+
+### Frontend và Google OAuth
+
+- `VITE_API_BASE_URL`: URL backend kết thúc bằng `/api`, ví dụ `https://mo-phong-pv.onrender.com/api`; để chưa khai báo khi chạy local bằng proxy.
+- `VITE_GOOGLE_CLIENT_ID`: cùng Client ID với backend; để trống nếu không dùng Google.
+- `VITE_BASE_PATH`: tùy chọn đường dẫn build. Workflow GitHub Pages tự suy ra `/Mo_Phong_PV/` từ tên repository nếu chưa đặt.
+
+Để bật đăng nhập Google, tạo OAuth Client loại Web application và thêm đúng JavaScript origins, chẳng hạn `http://localhost:5173`, `http://127.0.0.1:5173`, `https://hoanghoangsyzs.github.io`. Cập nhật cả backend và frontend rồi khởi động lại/build lại.
+
+## Hướng dẫn sử dụng
+
+1. **Đăng ký/đăng nhập.** Cập nhật hồ sơ, lưu JD và câu trả lời chuẩn bị nếu cần.
+2. **Chuẩn bị CV.** Trong `Resumes`, có thể đánh giá CV hoặc trích kỹ năng/dự án. Kiểm tra từng thông tin, sửa và xác nhận lưu để dùng cho phỏng vấn.
+3. **Tạo phiên.** Trong `Mock Interview`, chọn vị trí, trình độ, độ khó, nguồn câu hỏi và JD. Bật dùng thông tin CV đã duyệt nếu muốn cá nhân hóa.
+4. **Trả lời.** Nghe câu hỏi, dùng micro hoặc nhập văn bản; kiểm tra transcript trước khi nộp và xem phản hồi từng câu.
+5. **Xem kết quả.** Trả lời đủ câu để hoàn tất, xem báo cáo và xuất JSON/CSV/HTML. Có thể luyện phiên mới hoặc xem lại lịch sử.
+6. **Luyện điểm yếu.** Vào `Luyện tập & tiến bộ`, chọn bài được giao, đọc gợi ý, nộp câu trả lời và theo dõi các lượt luyện tương đương.
+7. **Quản trị.** Tài khoản admin mở `Quản trị câu hỏi` để quản lý ngân hàng và rubric. Tài khoản user không được phép chỉnh sửa ngân hàng.
+
+## Cơ chế chấm điểm
+
+Rubric mặc định `transcript-heuristic-v2` gồm:
+
+- Đúng trọng tâm: **28%**.
+- Mạch lạc: **22%**.
+- Trôi chảy: **20%**.
+- Từ khóa: **15%**.
+- Cấu trúc STAR: **10%**.
+- Diễn đạt: **5%**.
+
+Admin có thể cấu hình trọng số theo câu hỏi; tổng trọng số phải bằng 100%. Thuật toán khớp từ/cụm từ có ranh giới và hạn chế điểm khi liệt kê từ khóa hoặc lặp nội dung. Đây vẫn là heuristic, chưa xác minh đầy đủ tính đúng/sai chuyên môn hay mức độ tương đương ngữ nghĩa với đáp án mẫu.
+
+Đáp án tham chiếu phục vụ tự học và phản hồi AI. Tiêu chí “diễn đạt” được suy ra từ transcript, không phải phân tích cảm xúc qua khuôn mặt. Điểm mốc và lượt luyện dùng cùng chế độ văn bản để hạn chế chênh lệch do thời lượng nói.
 
 ## API chính
 
-- `POST /api/sessions` — tạo phiên
-- `GET /api/sessions` — danh sách phiên cho dashboard
-- `GET /api/statistics` — thống kê overview dashboard
-- `GET /api/questions` — ngân hàng câu hỏi theo vị trí
-- `GET|PUT /api/profile` — xem và lưu hồ sơ luyện tập của tài khoản
-- `GET|POST|PUT|DELETE /api/job-descriptions` — quản lý mô tả công việc của tài khoản
-- `GET|POST|PUT|DELETE /api/prepared-answers` — quản lý câu trả lời đã chuẩn bị
-- `GET /api/sessions/{id}/questions/{index}` — câu hỏi
-- `POST /api/sessions/{id}/answers/evaluate` — lưu transcript + chấm điểm
-- `POST /api/sessions/{id}/finalize` — báo cáo cuối
-- `GET /api/sessions/{id}/export?format=json|csv|html` — xuất báo cáo
+Ngoại trừ các endpoint công khai như health, đăng ký/đăng nhập, các API nghiệp vụ yêu cầu token theo `Authorization: Bearer <access_token>`. Chi tiết schema và tham số xem tại `/docs` của backend.
 
-Database: `backend/interview.db`
+- `GET /api/health`: trạng thái ứng dụng và cấu hình AI.
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `GET /api/auth/me`: tài khoản.
+- `GET|PUT /api/profile`: hồ sơ cá nhân.
+- `GET|POST /api/job-descriptions`, `PUT|DELETE /api/job-descriptions/{item_id}`: quản lý JD.
+- `GET|POST /api/prepared-answers`, `PUT|DELETE /api/prepared-answers/{item_id}`: câu trả lời đã chuẩn bị.
+- `POST /api/cv/evaluate`, `POST /api/cv/prepare`: đánh giá CV và chuẩn bị thông tin để duyệt.
+- `GET|PUT|DELETE /api/candidate-context`: thông tin CV đã duyệt.
+- `GET /api/interview-context`: xem trước ngữ cảnh CV + JD.
+- `GET /api/positions`, `GET /api/questions`: vị trí và ngân hàng câu hỏi.
+- `GET|POST /api/sessions`: danh sách hoặc tạo phiên.
+- `GET /api/sessions/{session_id}`, `GET /api/sessions/{session_id}/progress`: phiên và tiến độ.
+- `GET /api/sessions/{session_id}/questions/{index}`: lấy câu hỏi.
+- `POST /api/sessions/{session_id}/answers/evaluate`: nộp và chấm câu trả lời.
+- `POST /api/sessions/{session_id}/finalize`: hoàn tất và lưu báo cáo.
+- `GET /api/sessions/{session_id}/report`, `GET /api/sessions/{session_id}/export?format=json|csv|html`: xem/xuất báo cáo.
+- `GET /api/statistics`: thống kê theo quyền truy cập.
+- `POST /api/tts`: tạo giọng đọc qua dịch vụ TTS.
+- `GET /api/learning/tasks`, `GET /api/learning/progress`, `POST /api/learning/tasks/{task_id}/attempts`: bài luyện và tiến bộ.
+- `GET|POST /api/admin/questions`, `PUT /api/admin/questions/{question_id}`, `GET /api/admin/users`: quản trị, yêu cầu quyền admin.
 
-## Ghi chú môi trường
+## Kiểm thử
 
-Nếu chạy trong Codex sandbox có thể gặp lỗi `Access is denied` khi thực thi Python tùy ý do chính sách sandbox. Trên máy Windows của bạn, hãy chạy trực tiếp `start-backend.bat` hoặc lệnh backend trong terminal thường.
+Backend, chạy từ thư mục `backend`:
 
-## Đăng nhập và phân quyền
-
-- Hỗ trợ đăng ký / đăng nhập bằng email và mật khẩu.
-- Tài khoản đăng ký thông thường có quyền `user`.
-- Admin đầu tiên được khởi tạo bằng `ADMIN_BOOTSTRAP_TOKEN` dùng một lần; sau khi tạo tài khoản admin, gỡ biến này khỏi môi trường.
-- Các tài khoản tiếp theo có quyền `user`.
-- `user` chỉ xem được phiên phỏng vấn của mình.
-- `admin` xem được thống kê toàn hệ thống và danh sách người dùng trong trang Account.
-
-## Cấu hình đăng nhập Google
-
-1. Tạo OAuth Client ID trong Google Cloud Console, loại Web application.
-2. Thêm origin local: `http://localhost:5173` và `http://127.0.0.1:5173`.
-3. Tạo file `backend/.env` từ `backend/.env.example` và điền `GOOGLE_CLIENT_ID`.
-4. Tạo file `frontend/.env` từ `frontend/.env.example` và điền `VITE_GOOGLE_CLIENT_ID`.
-5. Khởi động lại backend và frontend.
-
-## Cấu hình Gemini AI
-
-Backend vẫn chấm điểm bằng thuật toán rule-based để hệ thống chạy ổn định khi chưa có API key. Nếu cấu hình `GEMINI_API_KEY`, hệ thống sẽ gọi Gemini để viết nhận xét câu trả lời, tóm tắt nội dung và lời kết báo cáo tự nhiên hơn.
-
-1. Tạo API key trong Google AI Studio.
-2. Tạo hoặc cập nhật file `backend/.env`:
-
-```env
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_TIMEOUT_SECONDS=45
-GEMINI_QUESTION_TIMEOUT_SECONDS=20
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-3. Khởi động lại backend.
-4. Kiểm tra `GET /api/health`; nếu cấu hình đúng, response có `"gemini_enabled": true`.
+Bộ kiểm thử dùng SQLite trong bộ nhớ và vô hiệu hóa/mock lời gọi Gemini để kiểm tra logic mà không cần API key thật. Các trường hợp gồm quyền truy cập, transcript rỗng, hoàn tất phiên, thời điểm kết thúc, chấm điểm, ngữ cảnh CV + JD, bài luyện và quản trị câu hỏi.
 
-Khi Gemini không khả dụng hoặc quá thời gian giới hạn, phiên vẫn bắt đầu bằng ngân hàng câu hỏi mẫu; giao diện sẽ ghi rõ nguồn câu hỏi. Mốc 20 giây chỉ áp dụng cho bước tạo câu hỏi để người dùng không phải chờ quá lâu.
+Frontend, chạy từ thư mục `frontend`:
 
-## Hồ sơ, mô tả công việc và câu trả lời đã chuẩn bị
+```powershell
+npm test
+npm run build
+```
 
-Các trang Hồ sơ ứng viên, Mô tả công việc và Câu trả lời đã chuẩn bị lưu dữ liệu theo tài khoản trong database backend. User chỉ truy cập được dữ liệu của chính mình.
+`npm test` kiểm tra các luồng hồi quy bằng Node test runner; `npm run build` kiểm tra TypeScript và build Vite. Các kiểm thử tự động này không xác nhận chất lượng AI, thiết bị micro, dịch vụ STT/TTS thật hoặc triển khai MySQL thực tế. Cần kiểm tra thủ công các phần đó trên môi trường sử dụng.
 
-### Đánh giá CV bằng Gemini
+## Triển khai
 
-Trong trang Hồ sơ ứng viên, tải CV dạng PDF, DOCX hoặc TXT (tối đa 10 MB), nhập vị trí mục tiêu và có thể dán mô tả công việc để Gemini đối chiếu. Kết quả gồm điểm phù hợp tham khảo, bằng chứng theo tiêu chí, điểm mạnh, khoảng trống, gợi ý chỉnh sửa và câu hỏi phỏng vấn nên chuẩn bị. PDF scan/ảnh chưa có OCR; hãy OCR trước hoặc tải bản DOCX/TXT có thể chọn văn bản.
+### Frontend: GitHub Pages
 
-Endpoint `POST /api/cv/evaluate` yêu cầu đăng nhập. Backend trích xuất văn bản tạm thời, gửi nội dung tới Gemini và không lưu file hay văn bản CV vào database hoặc hồ sơ. Hãy chỉ tải CV mà bạn có quyền xử lý và cân nhắc bỏ thông tin cá nhân không cần thiết. Điểm số là gợi ý hỗ trợ cải thiện hồ sơ, không phải quyết định tuyển dụng.
+Workflow `.github/workflows/deploy-pages.yml` dùng Node.js 20, cài bằng `npm ci`, build và triển khai khi có thay đổi trong `frontend/**` hoặc chính workflow trên nhánh `main`; cũng có thể chạy thủ công bằng `workflow_dispatch`.
 
-## Chấm điểm và quyền riêng tư
+Trong GitHub repository, cấu hình Actions variables:
 
-Điểm phỏng vấn là ước lượng để luyện tập, tính từ transcript theo trọng tâm (28%), mạch lạc (22%), trôi chảy (20%), từ khóa (15%), STAR (10%) và diễn đạt (5%). Gemini hỗ trợ viết nhận xét và tóm tắt, không quyết định điểm phỏng vấn. Đánh giá CV gửi văn bản CV tới Gemini nhưng không lưu file hay văn bản CV trong ứng dụng. Ứng dụng không phân tích cảm xúc hoặc danh tính qua camera, không lưu file âm thanh/video. Transcript được lưu trong database và có thể được gửi tới Gemini để tạo phản hồi; nhận dạng giọng nói được cung cấp bởi trình duyệt; nếu bật ElevenLabs, văn bản cần đọc được gửi tới dịch vụ đó để tạo âm thanh.
+- `VITE_API_BASE_URL=https://mo-phong-pv.onrender.com/api` — bắt buộc với workflow hiện tại.
+- `VITE_GOOGLE_CLIENT_ID` — nếu bật Google OAuth.
+- `VITE_BASE_PATH` — chỉ cần khi muốn ghi đè đường dẫn mặc định theo repository.
 
+Chọn nguồn GitHub Pages là **GitHub Actions**. Sửa riêng README không kích hoạt workflow frontend theo bộ lọc đường dẫn hiện tại.
 
-## Cập nhật ổn định phiên phỏng vấn (13/11/2026)
+### Backend: Render
 
-- Chỉ hoàn tất khi mọi câu hỏi có câu trả lời hợp lệ; không nhận transcript chỉ có khoảng trắng và thời lượng không hợp lệ.
-- Tổng kết lặp trả báo cáo đã lưu; thời điểm kết thúc được chốt trước khi tạo báo cáo. API phiên trả timestamp có UTC offset.
-- Rubric `transcript-heuristic-v2` khớp từ/cụm từ có ranh giới, không đếm từ đệm nằm trong từ tiếng Việt khác, giảm điểm liệt kê từ khóa và lặp câu. Rubric vẫn là heuristic, chưa thay thế việc chấm tính đúng/sai chuyên môn.
-- Thời lượng được chốt lúc dừng thu; STT tự kết thúc chuyển sang kiểm tra transcript; ngắt/phát lại TTS giải phóng lượt phát cũ.
-- Có nút nhập text ngay khi đến lượt trả lời, nút luyện phiên mới và menu chọn trang trên mobile.
-- `GET /api/sessions/{id}/progress` trả tiến độ có kiểm tra quyền. Tải lại trang trong cùng tab sẽ khôi phục phiên từ sessionStorage theo tài khoản; có thể mở phiên active trong lịch sử để tiếp tục ở tab khác. Nội dung chưa gửi chưa được lưu; khôi phục bắt đầu từ câu đầu tiên chưa gửi thành công.
-- Bản sửa áp dụng cho các phiên tiếp theo, không tự tính lại điểm hoặc sửa báo cáo lịch sử.
+- Root Directory: `backend`.
+- Build Command: `pip install -r requirements.txt`.
+- Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Cấu hình `APP_ENV=production`, `APP_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` và các dịch vụ tùy chọn như phần môi trường.
+- Dùng database có lưu trữ bền vững. SQLite trên filesystem tạm của dịch vụ hosting có thể mất dữ liệu khi triển khai lại.
 
-Kiểm thử frontend (không cần dịch vụ AI/micro thật): `cd frontend` rồi `npm test`.
-Kiểm thử backend: `cd backend` rồi `.venv\Scripts\python.exe -B -m unittest discover -s tests -v`.
-Kiểm thử backend dùng SQLite trong bộ nhớ; hãy để GEMINI_API_KEY và GEMINI_MODEL rỗng trong môi trường test để không gọi dịch vụ thật.
+Ba chức năng CV + JD, bài luyện và quản trị câu hỏi **không yêu cầu thêm biến môi trường riêng**. Frontend và backend cần triển khai phiên bản tương thích để sử dụng các API mới.
 
-+
-+## Ba chức năng mới (14/11/2026)
-+
-+### CV + JD → phỏng vấn
-+
-+Trong **Resumes**, chọn CV rồi dùng **Trích kỹ năng và dự án từ CV đã chọn**. Kiểm tra/sửa từng dòng, đánh dấu xác nhận và lưu. Có thể nhập thủ công khi không có Gemini. Tệp CV gốc và bản nháp chưa duyệt không được lưu; chỉ nội dung người dùng duyệt được lưu theo tài khoản.
-+
-+Trong **Mock Interview**, chọn JD đã lưu và bật **Dùng kỹ năng và dự án từ CV tôi đã duyệt**. Giao diện hiển thị từ khóa trùng hồ sơ và yêu cầu nên xác minh thêm. Chọn AI để sinh câu hỏi dựa trên dự án/khoảng trống JD, hoặc ngân hàng để ưu tiên câu đã có. Việc chưa thấy một từ khóa không chứng minh ứng viên thiếu năng lực. Phiên lưu bản chụp ngữ cảnh và câu hỏi, nên sửa CV/JD sau đó không đổi phiên cũ.
-+
-+### Bài luyện và tiến bộ
-+
-+Khi hoàn tất một phiên mới, hệ thống giao tối đa ba bài luyện từ những câu có điểm thấp nhất. Vào **Luyện tập & tiến bộ**, chọn bài, đọc hướng dẫn/đáp án tham chiếu, trả lời và nộp. Bài được đánh dấu đạt mục tiêu khi một lượt luyện đạt điểm đích; lịch sử vẫn giữ mọi lượt nộp.
-+
-+Điểm mốc được tính lại từ transcript theo chế độ văn bản, dùng cùng câu hỏi và rubric với bài luyện. Chỉ ghép nhóm tiến bộ khi câu hỏi, phiên bản, rubric, độ khó, vị trí và trình độ tương đương. Không dùng trung bình các phiên ngẫu nhiên làm bằng chứng cải thiện. Điểm vẫn là heuristic tham khảo; đáp án tham chiếu hướng dẫn tự học và góp ý AI, không phải bộ chấm ngữ nghĩa.
-+
-+### Ngân hàng câu hỏi cho admin
-+
-+Tài khoản **admin** có menu **Quản trị câu hỏi**. Có thể thêm/sửa vị trí, trình độ, nhóm, nội dung, từ khóa, kỹ năng, độ khó, gợi ý, đáp án và rubric. Trọng số rubric phải có tổng 100%; bỏ chọn trạng thái hoạt động để ngừng dùng cho phiên mới. Backend kiểm tra quyền admin và phiên bản để tránh ghi đè thay đổi của người khác. User thường không có quyền sửa.
-+
-+Ngân hàng mẫu cũ được nạp vào database một lần, không tự phục hồi câu đã ngừng dùng. Phiên và bài luyện giữ bản chụp câu hỏi/rubric đã sử dụng.
-+
-+### Dữ liệu và kiểm thử
-+
-+Backend tự tạo thêm các bảng mới bằng cơ chế create_all hiện có; với MySQL, hai cột questions_json và final_report_json được mở rộng sang LONGTEXT để chứa bản chụp câu hỏi/rubric/đáp án; không xóa bảng/dữ liệu cũ và không cần cài thêm dependency. Nên sao lưu database trước khi triển khai backend. Các báo cáo lịch sử không tự được tính lại hoặc tạo lộ trình hồi tố.
-+
-+Kiểm thử: `cd backend` → `.venv\Scripts\python.exe -B -m unittest discover -s tests -v`; `cd frontend` → `npm test`, `npm run build`.
-+Các bài kiểm thử dùng dữ liệu giả và tắt gọi AI thật. Backend/frontend phải được triển khai cùng phiên bản để dùng các endpoint mới trên website online.
-+
+Backend tạo bảng còn thiếu khi khởi động bằng `create_all` và thực hiện một số cập nhật cột hiện có. Với MySQL, các cột JSON lớn của phiên được mở rộng sang `LONGTEXT`. Đây chưa phải hệ thống migration có phiên bản đầy đủ; cần sao lưu database trước khi nâng cấp. Báo cáo cũ không tự tính lại điểm hoặc tạo bài luyện hồi tố.
+
+Xem thêm [hướng dẫn chạy](HUONG_DAN_RUN.md) và [hướng dẫn triển khai/domain](TRIEN_KHAI_DOMAIN.md).
+
+## Dữ liệu và giới hạn
+
+- Không lưu tệp CV gốc hoặc văn bản CV thô vào database. Thông tin kỹ năng/dự án chỉ được lưu cho chức năng liên kết sau khi người dùng duyệt; có thể xóa qua phần ngữ cảnh ứng viên.
+- Khi đánh giá CV bằng Gemini, nội dung trích xuất được gửi tới dịch vụ này. Chỉ tải tài liệu bạn được phép xử lý và cân nhắc loại bỏ thông tin cá nhân không cần thiết.
+- Transcript và kết quả phỏng vấn được lưu trong database; transcript có thể được gửi tới Gemini để tạo phản hồi. Web Speech API có thể dùng dịch vụ nhận dạng của nhà cung cấp trình duyệt; ElevenLabs nhận văn bản cần đọc khi được bật.
+- Camera dùng để xem trước; ứng dụng không lưu file âm thanh/video và không phân tích khuôn mặt hay cảm xúc từ camera.
+- PDF dạng scan/ảnh chưa có OCR. Cần OCR trước hoặc dùng DOCX/TXT có văn bản đọc được.
+- Micro/STT phụ thuộc trình duyệt, quyền thiết bị và kết nối tới dịch vụ nhận dạng. Nếu không nhận được giọng nói, có thể nhập câu trả lời bằng văn bản.
+- Đối chiếu CV + JD dựa một phần vào từ khóa; không tìm thấy kỹ năng trong CV không chứng minh ứng viên thiếu năng lực đó.
+- Chất lượng phản hồi AI phụ thuộc dữ liệu đầu vào, model và dịch vụ. Hệ thống chưa phải công cụ đánh giá tuyển dụng đã được kiểm định; cần tiếp tục đánh giá độ chính xác ngữ nghĩa, bảo mật và hiệu năng trước khi mở rộng sử dụng.

@@ -1,0 +1,812 @@
+% !TEX program = xelatex
+% Bien dich bang XeLaTeX; chay it nhat hai lan de cap nhat cac danh muc.
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{\setmonofont{Latin Modern Mono}}
+\usepackage{graphicx,xcolor,float,booktabs,array,longtable,enumitem,amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+\usepackage{listings,caption,titlesec,fancyhdr,setspace,needspace}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks]{hyperref}
+\usepackage{bookmark}
+\definecolor{mainblue}{HTML}{102B46}
+\definecolor{daured}{HTML}{A00000}
+\definecolor{dauorange}{HTML}{F39A2B}
+\definecolor{softblue}{HTML}{EEF5FC}
+\definecolor{softgreen}{HTML}{EEF8F2}
+\definecolor{linegray}{HTML}{73808C}
+\hypersetup{pdftitle={Hệ thống mô phỏng phỏng vấn xin việc bằng AI},pdfauthor={Nguyễn Phan Phú Hoàng},bookmarksnumbered=true}
+\setstretch{1.25}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{3pt}
+\setlength{\headheight}{16pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\setlist[itemize]{leftmargin=1.1cm,itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.1cm,itemsep=2pt,topsep=4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Đồ án Trí tuệ nhân tạo}
+\fancyhead[R]{\small Hệ thống mô phỏng phỏng vấn bằng AI}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{mainblue}}{\large CHƯƠNG \thechapter}{8pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{0pt}{20pt}
+\titleformat{\section}{\normalfont\bfseries\large\color{mainblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH ẢNH}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}%
+}
+% Vi tri chu thich: hinh o duoi, bang o tren. Tieu de ngan dung cho danh muc.
+\captionsetup{font=small,labelfont=bf,justification=justified,singlelinecheck=false}
+\captionsetup[figure]{position=bottom,skip=8pt}
+\captionsetup[table]{position=top,skip=8pt}
+\setlength{\LTcapwidth}{\textwidth}
+\lstdefinestyle{code}{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible,keepspaces=true,backgroundcolor=\color{softblue},rulecolor=\color{linegray},showstringspaces=false}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\frontchapter}[1]{\chapter*{#1}\phantomsection\addcontentsline{toc}{chapter}{#1}}
+\tikzset{
+ block/.style={rectangle,rounded corners=2pt,draw=mainblue,thick,align=center,text width=3.3cm,minimum height=1.1cm,fill=softblue,font=\small},
+ process/.style={block,fill=softgreen},
+ external/.style={block,fill=white},
+ flow/.style={-{Latex[length=2.4mm]},thick,draw=mainblue},
+ both/.style={<->,>=Latex,thick,draw=mainblue},
+ edge/.style={font=\scriptsize,fill=white,inner sep=2pt,align=center}
+}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+ \draw[line width=1pt,color=daured] ($(current page.north west)+(1.5cm,-1.4cm)$) rectangle ($(current page.south east)+(-1.5cm,1.4cm)$);
+ \draw[line width=1.7pt,color=dauorange] ($(current page.north west)+(1.65cm,-1.55cm)$) rectangle ($(current page.south east)+(-1.65cm,1.55cm)$);
+\end{tikzpicture}
+\begin{center}
+{\large BỘ GIÁO DỤC VÀ ĐÀO TẠO}\\[0.2cm]
+{\Large\bfseries\color{daured} TRƯỜNG ĐẠI HỌC KIẾN TRÚC ĐÀ NẴNG}\\[0.2cm]
+{\large\bfseries\color{mainblue} KHOA CÔNG NGHỆ THÔNG TIN}\\[0.3cm]
+{\color{dauorange}\rule{5cm}{1pt}}\\[0.5cm]
+\includegraphics[width=2.5cm]{assets/dau-logo.png}\\[0.08cm]
+{\scriptsize Biểu trưng Trường Đại học Kiến trúc Đà Nẵng}\\[0.4cm]
+{\Large\bfseries BÁO CÁO ĐỒ ÁN TRÍ TUỆ NHÂN TẠO}\\[0.2cm]
+{\large Học phần AIP202 -- 2 tín chỉ}\\[0.85cm]
+{\LARGE\bfseries\color{daured} HỆ THỐNG MÔ PHỎNG PHỎNG VẤN}\\[0.2cm]
+{\LARGE\bfseries\color{daured} XIN VIỆC BẰNG AI}\\[0.9cm]
+\begin{tabular}{@{}L{4.8cm}L{7.5cm}@{}}
+Sinh viên thực hiện: & Nguyễn Phan Phú Hoàng\\
+Mã số sinh viên: & 2251220223\\
+Lớp: & 23CT2\\
+Ngành: & Công nghệ thông tin\\
+Giảng viên hướng dẫn: & TS. Đỗ Phúc Hào\\
+Năm học: & 2026--2027\\
+\end{tabular}
+\vfill
+{\large\color{mainblue} Đà Nẵng, tháng 11 năm 2026}
+\end{center}
+\end{titlepage}
+
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\frontchapter{Lời cam đoan}
+Em xin cam đoan nội dung báo cáo phản ánh quá trình tìm hiểu, xây dựng và kiểm tra hệ thống mô phỏng phỏng vấn xin việc bằng AI. Các chức năng, thuật toán và giới hạn được mô tả dựa trên mã nguồn của dự án; các nguồn tài liệu công nghệ được ghi trong phần tài liệu tham khảo.
+
+Các hình giao diện trong báo cáo sử dụng tài khoản và dữ liệu minh họa. Kết quả kiểm thử phần mềm được phân biệt với đánh giá chất lượng mô hình AI và nhận dạng giọng nói thực tế. Báo cáo không coi điểm heuristic là bằng chứng xác nhận năng lực chuyên môn hay kết quả tuyển dụng.
+
+\vspace{0.8cm}
+\begin{flushright}
+Sinh viên thực hiện\\[1cm]
+\textbf{Nguyễn Phan Phú Hoàng}
+\end{flushright}
+
+\frontchapter{Lời cảm ơn}
+Em xin gửi lời cảm ơn chân thành đến TS. Đỗ Phúc Hào, giảng viên hướng dẫn học phần Đồ án Trí tuệ nhân tạo, đã định hướng và góp ý trong quá trình thực hiện đề tài. Những yêu cầu về xác định bài toán, làm rõ dữ liệu đầu vào và vị trí tham gia của AI giúp em tổ chức hệ thống cũng như trình bày kết quả một cách cụ thể hơn.
+
+Em xin cảm ơn các thầy cô Khoa Công nghệ thông tin, Trường Đại học Kiến trúc Đà Nẵng đã cung cấp kiến thức nền tảng về lập trình, cơ sở dữ liệu và phát triển ứng dụng. Đồ án là cơ hội để em kết hợp các kiến thức này với dịch vụ AI, xử lý tương tác giọng nói và kiểm thử phần mềm.
+
+Do thời gian và kinh nghiệm còn hạn chế, hệ thống vẫn cần được đánh giá thêm về độ chính xác chấm điểm, chất lượng nhận dạng giọng nói và khả năng vận hành ở quy mô lớn. Em mong nhận được góp ý để tiếp tục hoàn thiện sản phẩm.
+
+\frontchapter{Tóm tắt}
+Đề tài xây dựng ứng dụng web hỗ trợ sinh viên Công nghệ thông tin luyện phỏng vấn theo vị trí và trình độ. Người dùng có thể nghe câu hỏi bằng giọng nói, trả lời qua micro hoặc nhập văn bản, kiểm tra transcript, nhận phản hồi từng câu và xem báo cáo cuối phiên. Hệ thống còn quản lý hồ sơ, mô tả công việc (JD), thông tin kỹ năng/dự án đã được người dùng duyệt từ CV, bài luyện sau phiên và ngân hàng câu hỏi dành cho quản trị viên.
+
+Frontend sử dụng React 19, TypeScript và Vite 6; backend sử dụng FastAPI, Pydantic và SQLAlchemy. Dữ liệu có thể lưu bằng SQLite khi chạy cục bộ hoặc MySQL khi triển khai. Gemini hỗ trợ sinh câu hỏi theo CV/JD, phản hồi câu trả lời và đánh giá CV; ElevenLabs cung cấp giọng đọc khi được cấu hình, có phương án dự phòng bằng trình duyệt. Nhận dạng giọng nói sử dụng Web Speech API.
+
+Điểm phỏng vấn được tính từ transcript theo sáu tiêu chí với trọng số mặc định: đúng trọng tâm 28\%, mạch lạc 22\%, trôi chảy 20\%, từ khóa 15\%, STAR 10\% và diễn đạt 5\%. Thuật toán có kiểm soát liệt kê từ khóa và lặp nội dung nhưng chưa chấm đúng/sai ngữ nghĩa chuyên môn. Gemini không quyết định điểm phỏng vấn.
+
+Kết quả chạy lại ngày 16/11/2026 gồm 41 kiểm thử backend và 24 kiểm thử frontend đạt yêu cầu. Các kiểm thử này dùng dữ liệu giả và tắt hoặc mô phỏng dịch vụ AI; không thay thế đánh giá trên người dùng thật. Sản phẩm có địa chỉ web công khai và mã nguồn GitHub để phục vụ trình diễn, kiểm tra và phát triển tiếp.
+
+\clearpage
+\renewcommand{\contentsname}{MỤC LỤC}
+\tableofcontents
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Danh mục hình ảnh}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH ẢNH}
+\listoffigures
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Danh mục bảng}
+\renewcommand{\listtablename}{DANH MỤC BẢNG}
+\listoftables
+\clearpage
+\frontchapter{Danh mục từ viết tắt}
+\begin{longtable}{L{2.5cm}L{12cm}}
+\caption[Giải thích các từ viết tắt]{Giải thích các từ viết tắt sử dụng trong báo cáo. Các thuật ngữ được dùng nhất quán trong phần thiết kế và cài đặt.}\label{tab:abbreviations}\\
+\toprule\textbf{Từ viết tắt}&\textbf{Diễn giải}\\\midrule\endfirsthead
+\toprule\textbf{Từ viết tắt}&\textbf{Diễn giải (tiếp)}\\\midrule\endhead
+AI & Artificial Intelligence -- Trí tuệ nhân tạo.\\
+API & Application Programming Interface -- Giao diện lập trình ứng dụng.\\
+CV & Curriculum Vitae -- Hồ sơ ứng viên.\\
+JD & Job Description -- Mô tả công việc.\\
+STT & Speech-to-Text -- Chuyển giọng nói thành văn bản.\\
+TTS & Text-to-Speech -- Chuyển văn bản thành giọng nói.\\
+LLM & Large Language Model -- Mô hình ngôn ngữ lớn.\\
+ORM & Object-Relational Mapping -- Ánh xạ đối tượng và dữ liệu quan hệ.\\
+STAR & Situation, Task, Action, Result -- Tình huống, nhiệm vụ, hành động, kết quả.\\
+HMAC & Hash-based Message Authentication Code -- Mã xác thực thông điệp dựa trên hàm băm.\\
+\bottomrule
+\end{longtable}
+
+\clearpage\pagenumbering{arabic}
+\chapter{Mở đầu}
+\section{Lý do chọn đề tài}
+Phỏng vấn xin việc đòi hỏi ứng viên vừa có kiến thức chuyên môn vừa có khả năng trình bày kinh nghiệm, giải thích lựa chọn kỹ thuật và phản hồi câu hỏi tình huống. Sinh viên Công nghệ thông tin thường thiếu môi trường luyện tập liên tục, trong khi việc nhờ người hướng dẫn phỏng vấn thử phụ thuộc thời gian và điều kiện của cả hai bên.
+
+Ứng dụng mô phỏng phỏng vấn có thể cung cấp câu hỏi, lưu câu trả lời và phản hồi ngay sau lượt luyện. Việc kết hợp giọng nói giúp người học thực hành cách diễn đạt thay vì chỉ đọc đáp án. Tuy nhiên, một hệ thống hữu ích cần làm rõ cách tạo câu hỏi, cơ sở tính điểm và giới hạn của nhận xét tự động, tránh khiến người học hiểu rằng điểm cao đồng nghĩa với câu trả lời đúng chuyên môn.
+
+Đề tài lựa chọn cách kết hợp dịch vụ AI với quy tắc chấm điểm minh bạch. CV và JD được đưa vào ngữ cảnh sau khi người dùng xác nhận; kết quả phiên được chuyển thành bài luyện cụ thể. Cách tiếp cận này tạo một vòng luyện tập gồm chuẩn bị, thực hành, nhận phản hồi và làm lại trên các điều kiện so sánh tương đương.
+
+\section{Mục tiêu và nhiệm vụ}
+Mục tiêu tổng quát là xây dựng ứng dụng web hỗ trợ luyện phỏng vấn có cá nhân hóa, tương tác giọng nói và theo dõi bài luyện. Các nhiệm vụ cụ thể gồm:
+\begin{itemize}
+\item Xây dựng tài khoản, phân quyền và lưu dữ liệu theo từng người dùng.
+\item Tạo phiên theo vị trí, trình độ và nguồn câu hỏi; hỗ trợ giọng nói lẫn văn bản.
+\item Tích hợp Gemini để tạo câu hỏi, phản hồi và đánh giá CV khi dịch vụ khả dụng.
+\item Cho người dùng duyệt kỹ năng/dự án từ CV và kết nối với JD để cá nhân hóa phiên.
+\item Chấm transcript theo rubric, kiểm soát dữ liệu rỗng, báo cáo sai thời điểm và tổng kết lặp.
+\item Giao tối đa ba bài luyện sau phiên và so sánh tiến bộ trong cùng điều kiện.
+\item Xây dựng giao diện quản trị câu hỏi, rubric và đáp án tham chiếu.
+\item Kiểm thử các luồng quan trọng, triển khai web và cung cấp mã nguồn có hướng dẫn chạy.
+\end{itemize}
+
+\section{Đối tượng, phạm vi và phương pháp}
+Đối tượng sử dụng chính là sinh viên và người mới đi làm trong ngành Công nghệ thông tin. Ngân hàng mẫu hiện tập trung vào Backend Developer và Frontend Developer; admin có thể mở rộng dữ liệu thông qua giao diện quản trị. Người dùng đăng ký thông thường có vai trò \code{user}; quyền \code{admin} được cấp qua cơ chế khởi tạo có kiểm soát.
+
+Phạm vi thực hiện gồm frontend, backend, cơ sở dữ liệu, tích hợp dịch vụ AI và kiểm thử chức năng. Dự án đã có website công khai, nhưng chưa có nghiên cứu trên mẫu ứng viên lớn, bộ nhãn chuyên gia để hiệu chỉnh điểm hoặc kiểm thử tải để kết luận khả năng vận hành quy mô sản xuất.
+
+Phương pháp thực hiện là phân tích nhu cầu luyện tập, thiết kế luồng dữ liệu và mô hình lưu trữ, cài đặt theo từng nhóm chức năng, kiểm thử hồi quy và đối chiếu kết quả với hành vi mong đợi. Hệ thống tích hợp mô hình có sẵn; không huấn luyện mô hình STT, TTS hay LLM riêng.
+
+\section{Sản phẩm và cách kiểm chứng}
+Sản phẩm gồm mã nguồn frontend/backend, ngân hàng câu hỏi, bộ kiểm thử và ứng dụng triển khai công khai. Địa chỉ phục vụ kiểm tra:
+\begin{itemize}
+\item Repository: \url{https://github.com/hoanghoangsyzs/Mo_Phong_PV/}.
+\item Website: \url{https://hoanghoangsyzs.github.io/Mo_Phong_PV/}.
+\item Backend: \url{https://mo-phong-pv.onrender.com}.
+\end{itemize}
+Nội dung báo cáo đối chiếu với mã nguồn tại thời điểm hoàn thiện ngày 16/11/2026 \cite{source}. Các kết quả định lượng ở Chương 5 chỉ phản ánh phạm vi kiểm thử nêu rõ, không suy rộng thành độ chính xác của hệ thống AI.
+
+\section{Bố cục báo cáo}
+Báo cáo gồm sáu chương: mở đầu; cơ sở lý thuyết và công nghệ; phân tích và thiết kế; cài đặt và triển khai; kết quả và đánh giá; kết luận và hướng phát triển. Phụ lục cung cấp lệnh chạy, kịch bản trình diễn và chỉ dẫn đối chiếu mã nguồn. Danh mục hình ảnh và danh mục bảng được tách riêng, có số thứ tự và số trang tự động.
+
+\chapter{Cơ sở lý thuyết và công nghệ}
+\section{Mô phỏng phỏng vấn và vai trò của AI}
+Trong đề tài, mô phỏng phỏng vấn là luồng hỏi, trả lời, phản hồi và tổng kết. Hai nguồn câu hỏi được hỗ trợ: ngân hàng do admin quản lý và câu hỏi sinh bởi Gemini. Ngữ cảnh gồm vị trí, trình độ, JD và thông tin CV đã duyệt được dùng để hướng nội dung câu hỏi. Câu hỏi và ngữ cảnh được chụp lại tại thời điểm tạo phiên nhằm giữ tính nhất quán.
+
+AI tham gia ở các dịch vụ giọng nói và tạo văn bản. Thuật toán tính điểm là một mô-đun quy tắc độc lập. Phân biệt này giúp xác định rõ kết quả nào do dịch vụ AI sinh ra, kết quả nào do chương trình tính toán và phần nào cần được người dùng xem xét.
+
+\begin{longtable}{L{3.2cm}L{5.4cm}L{6cm}}
+\caption[Vai trò của AI và thuật toán quy tắc]{Vai trò của AI và thuật toán quy tắc trong hệ thống. Điểm phỏng vấn và phản hồi bằng ngôn ngữ tự nhiên là hai đầu ra khác nhau.}\label{tab:ai-role}\\
+\toprule\textbf{Thành phần}&\textbf{Đầu vào và đầu ra}&\textbf{Cách thực hiện}\\\midrule\endfirsthead
+\toprule\textbf{Thành phần}&\textbf{Đầu vào và đầu ra}&\textbf{Cách thực hiện (tiếp)}\\\midrule\endhead
+STT & Âm thanh micro thành transcript. & Web Speech API của trình duyệt; không có máy chủ STT riêng của dự án.\\
+TTS & Văn bản câu hỏi/nhận xét thành âm thanh. & ElevenLabs qua backend nếu cấu hình; dự phòng SpeechSynthesis.\\
+Sinh câu hỏi & Vị trí, trình độ và ngữ cảnh CV/JD thành bộ câu hỏi. & Gemini; dự phòng ngân hàng đang hoạt động trong database.\\
+Chấm phỏng vấn & Transcript, từ khóa, nhóm câu hỏi, thời lượng và rubric thành điểm. & Thuật toán heuristic trong \code{evaluation.py}.\\
+Góp ý và tổng kết & Câu hỏi, transcript, điểm quy tắc và rubric thành nhận xét. & Gemini khi khả dụng; có nhận xét/tóm tắt cục bộ dự phòng.\\
+Đánh giá CV & Văn bản CV, vị trí và JD thành đánh giá tham khảo. & Gemini; điểm CV không phải điểm phỏng vấn.\\
+Chuẩn bị CV & Văn bản CV thành kỹ năng/dự án để người dùng duyệt. & Gemini hoặc trích xuất cục bộ; chưa duyệt thì chưa lưu làm ngữ cảnh.\\
+\bottomrule
+\end{longtable}
+
+\section{Nhận dạng và tổng hợp giọng nói}
+Web Speech API cung cấp hai nhóm giao diện: \code{SpeechRecognition} để nhận dạng giọng nói và \code{SpeechSynthesis} để tổng hợp giọng nói \cite{speechapi}. Frontend kiểm tra hỗ trợ cả tên chuẩn và \code{webkitSpeechRecognition}, đặt ngôn ngữ \code{vi-VN}, nhận kết quả tạm và kết quả cuối.
+
+Transcript được cho phép sửa trước khi gửi vì nhận dạng có thể sai tên công nghệ, dấu tiếng Việt hoặc từ chuyên môn. Hệ thống không coi việc có sự kiện ghi âm là bằng chứng đã nhận dạng thành công. Khi STT không được hỗ trợ, báo lỗi mạng hoặc chưa có lời nói, người dùng có thể chuyển sang nhập văn bản.
+
+Với TTS, backend gọi ElevenLabs để bảo vệ khóa dịch vụ phía máy chủ \cite{elevenlabs}; nếu không phát được, frontend dùng giọng đọc trình duyệt. Các thao tác dừng, phát lại và chuyển sang ghi âm phải giải phóng lượt phát cũ. Cơ chế timeout giúp tránh chờ vô hạn khi dịch vụ hoặc trình duyệt không phát sự kiện kết thúc.
+
+\section{Gemini và tạo phản hồi theo ngữ cảnh}
+Gemini được tích hợp qua HTTP API để sinh văn bản có cấu trúc \cite{gemini}. Các lời gọi trong dự án phục vụ tạo câu hỏi, nhận xét transcript, tổng kết báo cáo, đánh giá CV và trích thông tin ứng viên. Cấu hình model nằm ở backend thông qua \code{GEMINI_MODEL}, không đóng cứng trong frontend.
+
+Đầu vào nhận xét có câu hỏi, nhóm, từ khóa kỳ vọng, câu trả lời, điểm heuristic, rubric và đáp án tham chiếu khi có. Kết quả AI được dùng cho nội dung phản hồi; điểm phỏng vấn vẫn lấy từ thuật toán quy tắc. Cách tổ chức này giúp thiếu dịch vụ AI không làm mất khả năng luyện bằng ngân hàng và chấm điểm cơ bản.
+
+\section{Heuristic xử lý transcript}
+Heuristic sử dụng những dấu hiệu có thể tính trực tiếp: số token khớp biểu thức \texttt{\textbackslash w+}, độ phủ từ khóa, từ nối, số câu, marker STAR, từ đệm và tốc độ trả lời nếu có thời lượng. Số token này là phép đếm đơn giản; không phải bộ tách từ tiếng Việt theo nghĩa ngôn ngữ học.
+
+Chuỗi được chuẩn hóa Unicode NFC, cắt khoảng trắng hai đầu và so khớp không phân biệt hoa/thường. Từ khóa và từ đệm được tìm theo ranh giới từ/cụm từ, hạn chế khớp nhầm một phần bên trong từ khác. Các quy tắc liệt kê từ khóa và lặp nội dung làm giảm khả năng tăng điểm bằng nhồi từ, nhưng chưa xác minh tính đúng/sai của một lập luận.
+
+\section{Công nghệ xây dựng và lưu trữ}
+React tổ chức giao diện thành thành phần và cập nhật theo trạng thái \cite{react}. Vite cung cấp máy chủ phát triển và quy trình build frontend \cite{vite}. Trong dự án, frontend dùng React 19, TypeScript 5.7 và Vite 6 theo \code{package.json}; các số phiên bản này mô tả dự án, không phải tuyên bố về phiên bản mới nhất của công nghệ.
+
+FastAPI xây dựng API, kiểm tra dữ liệu với Pydantic và cung cấp tài liệu OpenAPI \cite{fastapi}. SQLAlchemy ánh xạ các lớp dữ liệu sang bảng quan hệ \cite{sqlalchemy}. SQLite thuận tiện cho local; MySQL qua PyMySQL phục vụ môi trường triển khai có database riêng.
+
+\begin{longtable}{L{3.7cm}L{10.9cm}}
+\caption[Công nghệ và vai trò triển khai]{Các công nghệ được sử dụng trong mã nguồn. Dịch vụ ngoài là tùy chọn theo cấu hình, không phải thành phần bắt buộc để chạy luồng văn bản cơ bản.}\label{tab:technologies}\\
+\toprule\textbf{Công nghệ}&\textbf{Vai trò}\\\midrule\endfirsthead
+\toprule\textbf{Công nghệ}&\textbf{Vai trò (tiếp)}\\\midrule\endhead
+React, TypeScript, Vite & Giao diện, điều hướng, trạng thái phiên, gọi API và build website tĩnh.\\
+FastAPI, Pydantic, Uvicorn & REST API, kiểm tra đầu vào, xử lý yêu cầu và chạy máy chủ.\\
+SQLAlchemy, SQLite, PyMySQL & ORM, lưu trữ cục bộ và kết nối MySQL khi triển khai.\\
+Gemini API & Sinh câu hỏi, phản hồi, tổng kết và xử lý CV theo cấu hình.\\
+Web Speech API, ElevenLabs & Nhận dạng lời nói và tổng hợp giọng đọc.\\
+Google Identity & Đăng nhập Google khi có OAuth Client ID tương ứng.\\
+GitHub Pages, Render & Lưu frontend tĩnh và vận hành backend độc lập.\\
+Python unittest, Node test runner & Kiểm thử backend và hồi quy frontend.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Phân tích yêu cầu và thiết kế hệ thống}
+\section{Tác nhân và yêu cầu chức năng}
+Người dùng thông thường quản lý hồ sơ và luyện tập trên dữ liệu của mình. Admin có thêm quyền quản trị ngân hàng, xem danh sách người dùng và thống kê toàn hệ thống. Dịch vụ ngoài gồm Gemini, ElevenLabs, nhà cung cấp STT của trình duyệt và Google Identity.
+
+\begin{longtable}{L{1.2cm}L{9.5cm}L{3.8cm}}
+\caption[Yêu cầu chức năng]{Danh sách yêu cầu chức năng đã có trong dự án. Mỗi nhóm gắn với thao tác người dùng hoặc kiểm soát nghiệp vụ cụ thể.}\label{tab:functional}\\
+\toprule\textbf{Mã}&\textbf{Yêu cầu}&\textbf{Tác nhân}\\\midrule\endfirsthead
+\toprule\textbf{Mã}&\textbf{Yêu cầu (tiếp)}&\textbf{Tác nhân}\\\midrule\endhead
+F01 & Đăng ký, đăng nhập email/mật khẩu và Google khi cấu hình. & User, admin.\\
+F02 & Quản lý hồ sơ, JD và câu trả lời chuẩn bị theo tài khoản. & User, admin.\\
+F03 & Tải và đánh giá CV; duyệt kỹ năng/dự án trước khi lưu ngữ cảnh. & User, admin.\\
+F04 & Xem đối chiếu CV/JD và tạo phiên có ngữ cảnh được lựa chọn. & User, admin.\\
+F05 & Lấy câu hỏi từ AI hoặc ngân hàng theo vị trí/trình độ. & User, admin.\\
+F06 & Nghe TTS, trả lời bằng STT hoặc văn bản, sửa transcript. & User, admin.\\
+F07 & Chấm theo rubric và phản hồi từng câu; từ chối đầu vào rỗng. & Backend.\\
+F08 & Chỉ tổng kết khi trả lời đủ; tổng kết lại giữ báo cáo và thời điểm đã lưu. & Backend.\\
+F09 & Xem lịch sử, khôi phục phiên đang diễn ra, bắt đầu phiên mới. & User, admin.\\
+F10 & Xem/xuất báo cáo JSON, CSV, HTML và thống kê theo quyền. & User, admin.\\
+F11 & Giao bài luyện sau phiên, lưu lượt nộp và tiến bộ tương đương. & User, admin.\\
+F12 & Thêm/sửa/ngừng sử dụng câu hỏi, rubric và đáp án tham chiếu. & Admin.\\
+F13 & Kiểm tra quyền sở hữu dữ liệu và vai trò tại backend. & Backend.\\
+F14 & Điều hướng các trang trên màn hình nhỏ. & User, admin.\\
+\bottomrule
+\end{longtable}
+
+\section{Yêu cầu phi chức năng và quy tắc nghiệp vụ}
+Giao diện cần hiển thị rõ khi đang đọc, đang nhận dạng, kiểm tra transcript và gửi đánh giá. Mọi bước phụ thuộc dịch vụ ngoài cần thông báo lỗi hoặc phương án dự phòng. Các yêu cầu nhạy cảm như truy cập phiên, JD và bài luyện phải được kiểm tra ở backend, không chỉ ẩn nút ở giao diện.
+
+Các quy tắc chính gồm:
+\begin{enumerate}
+\item Transcript sau khi cắt khoảng trắng phải còn nội dung; thời lượng nếu gửi phải hữu hạn, lớn hơn 0 và không quá 3.600 giây.
+\item Phiên có trạng thái dữ liệu \code{active} hoặc \code{completed}; trạng thái giao diện giọng nói được quản lý riêng.
+\item Chỉ hoàn tất nếu có đúng các chỉ số câu từ 0 đến tổng số câu trừ 1 và mọi transcript hợp lệ.
+\item Khi đã có báo cáo hoàn tất, tổng kết lặp trả lại bản đã lưu; không gọi lại AI và không giao trùng bài luyện trong luồng này.
+\item Chỉ dùng CV đã duyệt khi người dùng chọn sử dụng. JD đã lưu phải thuộc tài khoản đang đăng nhập.
+\item Câu hỏi/rubric/ngữ cảnh được chụp vào phiên, bài luyện cũng giữ bản chụp để không bị thay đổi theo lần chỉnh ngân hàng.
+\item Rubric không lặp chỉ số, chỉ dùng các chỉ số được hỗ trợ và tổng trọng số bằng 100\%.
+\end{enumerate}
+Các quy tắc này không đồng nghĩa đã có cơ chế khóa đầy đủ cho mọi yêu cầu đồng thời; kiểm thử tải và xử lý cạnh tranh ở mức sản xuất vẫn cần bổ sung.
+
+\section{Dữ liệu đầu vào và đầu ra}
+\begin{longtable}{L{3.1cm}L{5.3cm}L{6.1cm}}
+\caption[Dữ liệu đầu vào và đầu ra]{Những nhóm dữ liệu được xử lý trong hệ thống. Âm thanh đi qua khả năng nhận dạng của trình duyệt; backend chấm transcript thay vì lưu tệp ghi âm.}\label{tab:data}\\
+\toprule\textbf{Nhóm}&\textbf{Đầu vào}&\textbf{Đầu ra/xử lý}\\\midrule\endfirsthead
+\toprule\textbf{Nhóm}&\textbf{Đầu vào (tiếp)}&\textbf{Đầu ra/xử lý}\\\midrule\endhead
+Tài khoản & Tên, email, mật khẩu hoặc Google ID token. & Tài khoản, vai trò, access token ký HMAC.\\
+CV & PDF/DOCX/TXT tối đa 10 MB, vị trí mục tiêu, JD tùy chọn. & Nhận xét CV hoặc bản nháp kỹ năng/dự án để duyệt.\\
+Ngữ cảnh & Kỹ năng/dự án đã duyệt, JD của người dùng. & Từ khóa trùng, yêu cầu cần xác minh và ngữ cảnh sinh câu hỏi.\\
+Phiên & Vị trí, trình độ, chế độ câu hỏi, độ khó khi dùng ngân hàng. & Câu hỏi, nguồn câu hỏi, bản chụp và tiến độ.\\
+Câu trả lời & Transcript, nguồn voice/text, thời lượng tùy chọn. & Điểm thành phần, điểm tổng, nhận xét, tóm tắt.\\
+Bài luyện & Transcript viết lại cho câu hỏi được giao. & Điểm, trạng thái, lịch sử và tiến bộ theo nhóm tương đương.\\
+Quản trị & Câu hỏi, kỹ năng, từ khóa, rubric, revision. & Bản ghi câu hỏi mới/sửa hoặc lỗi xung đột phiên bản.\\
+Báo cáo & Các câu trả lời đã lưu đủ trong phiên. & Báo cáo, điểm nhóm kỹ năng, bài luyện và file JSON/CSV/HTML.\\
+\bottomrule
+\end{longtable}
+
+\section{Kiến trúc tổng thể}
+Hình~\ref{fig:architecture} thể hiện ranh giới giữa trình duyệt, backend, database và dịch vụ ngoài. Backend là nơi quyết định quyền truy cập và điểm số; khóa Gemini/ElevenLabs được giữ phía máy chủ.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.1cm and 1.1cm]
+\node[block,text width=4cm] (ui) {Trình duyệt\\React / TypeScript};
+\node[process,text width=4cm,right=2cm of ui] (api) {FastAPI\\Xác thực và nghiệp vụ};
+\node[external,text width=4cm,below=of ui] (speech) {Web Speech API\\STT và TTS dự phòng};
+\node[block,text width=4cm,below=of api] (db) {SQLAlchemy\\SQLite / MySQL};
+\node[external,text width=4cm,below=of db] (gemini) {Gemini API\\Câu hỏi, CV, nhận xét};
+\node[external,text width=4cm,below=of speech] (tts) {ElevenLabs\\Tổng hợp giọng nói};
+\draw[both] (ui) -- node[edge,above]{HTTPS / REST} (api);
+\draw[both] (ui) -- (speech);
+\draw[both] (api) -- (db);
+\draw[both] (api.east) -- ++(0.8,0) |- (gemini.east);
+\draw[both] (api.south west) -- (tts.north east);
+\end{tikzpicture}
+\caption[Kiến trúc tổng thể]{Kiến trúc tổng thể của hệ thống. React nhận thao tác và gọi FastAPI; backend xử lý quyền, lưu trữ, chấm điểm và gọi Gemini/ElevenLabs. Web Speech API được sử dụng ở trình duyệt. Sơ đồ do tác giả tổng hợp từ mã nguồn.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Sơ đồ chức năng theo tác nhân}
+Sơ đồ ở Hình~\ref{fig:actors} biểu diễn các nhóm thao tác theo vai trò, không mô tả việc admin có quyền sửa tùy ý toàn bộ dữ liệu cá nhân. Các endpoint nghiệp vụ vẫn có quy tắc kiểm tra cụ thể.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.65cm]
+\node[external,text width=2.2cm] (user) {Người dùng};
+\node[block,text width=5.2cm,right=1.4cm of user] (profile) {Hồ sơ, JD, CV đã duyệt};
+\node[block,text width=5.2cm,below=of profile] (interview) {Phiên phỏng vấn và báo cáo};
+\node[block,text width=5.2cm,below=of interview] (practice) {Bài luyện và tiến bộ};
+\node[block,text width=5.2cm,below=of practice] (bank) {Ngân hàng câu hỏi và rubric};
+\node[block,text width=5.2cm,below=of bank] (stats) {Danh sách user, thống kê toàn hệ thống};
+\node[external,text width=2.2cm,left=1.4cm of bank] (admin) {Quản trị viên};
+\draw[flow] (user) -- (profile);
+\draw[flow] (user.south) |- (interview.west);
+\draw[flow] (user.south) |- (practice.west);
+\draw[flow] (admin) -- (bank);
+\draw[flow] (admin.south) |- (stats.west);
+\end{tikzpicture}
+\caption[Chức năng theo vai trò]{Các nhóm chức năng theo vai trò. User sử dụng dữ liệu luyện tập của mình; admin có thêm giao diện ngân hàng câu hỏi và chức năng thống kê/quản lý danh sách người dùng. Admin cũng sử dụng được các chức năng luyện tập.}
+\label{fig:actors}
+\end{figure}
+
+\section{Luồng CV + JD và cá nhân hóa câu hỏi}
+CV được đọc tạm thời để trích văn bản. Tệp tối đa 10 MB, PDF tối đa 30 trang; văn bản trích xuất được giới hạn 24.000 ký tự và cần ít nhất 80 ký tự đọc được. Chức năng chuẩn bị trả bản nháp; người dùng sửa kỹ năng/dự án và xác nhận trước khi backend lưu. Khi tạo phiên, backend lấy JD thuộc tài khoản, kết hợp dữ kiện đã duyệt nếu được chọn, xác định từ khóa trùng và yêu cầu nên xác minh thêm.
+
+Phần đối chiếu dựa trên từ khóa nên ``chưa thấy bằng chứng'' không có nghĩa là ``không có kỹ năng''. Gemini có thể đặt câu hỏi về dự án và yêu cầu cần làm rõ. Ngân hàng chỉ sắp xếp ưu tiên câu hỏi liên quan đã có, không sinh câu mới khi thiếu dịch vụ AI. Bộ câu hỏi của một phiên được giới hạn tối đa 10 câu; nguồn AI hay ngân hàng được lưu cùng phiên để truy vết.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.8cm and 1cm]
+\node[external,text width=3.4cm] (cv) {CV PDF / DOCX / TXT};
+\node[process,text width=3.4cm,right=1cm of cv] (draft) {Trích xuất bản nháp\\AI hoặc cục bộ};
+\node[block,text width=3.4cm,below=of draft] (approve) {Người dùng sửa\\và xác nhận};
+\node[external,text width=3.4cm,left=1cm of approve] (jd) {JD đã lưu\\thuộc tài khoản};
+\node[process,text width=3.4cm,below=of approve] (context) {Đối chiếu và xem trước\\ngữ cảnh};
+\node[block,text width=3.4cm,left=1cm of context] (session) {Tạo phiên\\AI hoặc ngân hàng};
+\node[block,text width=3.4cm,below=of session] (snapshot) {Lưu bản chụp\\câu hỏi + ngữ cảnh};
+\draw[flow] (cv) -- (draft);
+\draw[flow] (draft) -- (approve);
+\draw[flow] (approve) -- (context);
+\draw[flow] (jd) -- (context);
+\draw[flow] (context) -- (session);
+\draw[flow] (session) -- (snapshot);
+\end{tikzpicture}
+\caption[Luồng cá nhân hóa từ CV và JD]{Luồng CV + JD đến phiên phỏng vấn. Chỉ dữ kiện người dùng đã duyệt được lưu làm ngữ cảnh; bản chụp phiên giữ nội dung đã dùng ngay cả khi CV/JD được chỉnh về sau.}
+\label{fig:cv-flow}
+\end{figure}
+
+\section{Luồng phiên và kiểm soát hoàn tất}
+Sau khi tạo phiên, giao diện lấy câu hỏi và đọc TTS. Người dùng ghi âm hoặc nhập văn bản, kiểm tra transcript rồi gửi đánh giá. Có thể xem phản hồi trước khi sang câu tiếp theo. Khi STT tự kết thúc, giao diện chuyển về bước xem transcript; khi dừng thu, thời lượng được chốt và không tiếp tục tăng trong thời gian chỉnh sửa.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.7cm and 1cm]
+\node[block,text width=3.5cm] (start) {Tạo / khôi phục phiên};
+\node[process,text width=3.5cm,right=1cm of start] (ask) {Lấy câu hỏi, đọc TTS};
+\node[process,text width=3.5cm,below=of ask] (answer) {STT hoặc nhập văn bản};
+\node[process,text width=3.5cm,left=1cm of answer] (review) {Kiểm tra transcript};
+\node[process,text width=3.5cm,below=of review] (eval) {Gửi câu trả lời hợp lệ\\Chấm điểm, nhận xét};
+\node[block,text width=3.5cm,right=1cm of eval] (next) {Còn câu chưa trả lời?};
+\node[block,text width=3.5cm,below=of next] (end) {Đủ câu: tổng kết, lưu\\báo cáo và giao bài luyện};
+\draw[flow] (start) -- (ask);
+\draw[flow] (ask) -- (answer);
+\draw[flow] (answer) -- (review);
+\draw[flow] (review) -- (eval);
+\draw[flow] (eval) -- (next);
+\draw[flow] (next.east) -- ++(0.8,0) |- node[edge,pos=0.22]{Có} (ask.east);
+\draw[flow] (next) -- node[edge,right]{Không} (end);
+\end{tikzpicture}
+\caption[Luồng phiên phỏng vấn]{Luồng phỏng vấn có lặp qua từng câu. Câu trả lời rỗng không được gửi thành công; backend kiểm tra đủ câu trước khi tổng kết. Gọi tổng kết lại sau khi hoàn tất trả báo cáo đã lưu.}
+\label{fig:session-flow}
+\end{figure}
+
+\section{Thiết kế cơ sở dữ liệu}
+\subsection{Các bảng và quan hệ}
+Mô hình hiện tại gồm 14 bảng. Các bảng dùng khóa ngoại để liên kết người dùng, phiên, câu trả lời và bài luyện. Một số dữ liệu linh hoạt như câu hỏi, rubric, ngữ cảnh và kết quả được lưu ở cột JSON dạng văn bản; trên MySQL, các bản chụp lớn dùng kiểu \code{LONGTEXT}.
+
+\begin{longtable}{L{5.2cm}L{9.4cm}}
+\caption[Các bảng dữ liệu của dự án]{Danh sách 14 bảng trong \code{models.py}. Các bảng đánh dấu theo chức năng cho thấy dữ liệu cá nhân, phiên và bài luyện được lưu riêng nhưng có liên kết.}\label{tab:database}\\
+\toprule\textbf{Tên bảng}&\textbf{Mục đích và liên kết chính}\\\midrule\endfirsthead
+\toprule\textbf{Tên bảng}&\textbf{Mục đích và liên kết chính (tiếp)}\\\midrule\endhead
+\code{users} & Tài khoản, mật khẩu băm, vai trò, provider và trạng thái.\\
+\code{admin_bootstrap_claims} & Ghi nhận lần tạo admin đầu tiên; liên kết user.\\
+\code{candidate_profiles} & Hồ sơ luyện tập, khóa chính đồng thời là user ID.\\
+\code{job_descriptions} & JD theo user, gồm tiêu đề, công ty, mô tả, yêu cầu.\\
+\code{prepared_answers} & Câu hỏi/câu trả lời tự chuẩn bị theo user.\\
+\code{interview_sessions} & Phiên, user, vị trí, câu hỏi chụp lại, thời điểm, trạng thái và báo cáo.\\
+\code{interview_answers} & Transcript, thời lượng, điểm và nhận xét theo phiên/câu.\\
+\code{session_skill_analysis} & Điểm nhóm kỹ năng theo phiên.\\
+\code{reviewed_candidate_contexts} & Kỹ năng/dự án CV đã duyệt theo user và thời điểm duyệt.\\
+\code{question_bank_seeds} & Dấu mốc đã nạp ngân hàng mẫu, tránh nạp lại ngoài ý muốn.\\
+\code{managed_questions} & Câu hỏi quản trị, rubric, đáp án, trạng thái và revision.\\
+\code{interview_context_snapshots} & Bản chụp ngữ cảnh theo phiên, khóa chính là session ID.\\
+\code{practice_tasks} & Bài luyện gắn user và phiên nguồn; lưu câu hỏi, điểm mốc, mục tiêu.\\
+\code{practice_attempts} & Từng lượt nộp, transcript, điểm và kết quả theo bài luyện.\\
+\bottomrule
+\end{longtable}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.85cm and 0.7cm]
+\node[block,text width=3cm] (u) {users\\id (PK)};
+\node[block,text width=3cm,right=1.2cm of u] (s) {interview\_sessions\\id (PK), user\_id (FK)};
+\node[block,text width=3cm,below=of s] (a) {interview\_answers\\session\_id (FK)};
+\node[block,text width=3cm,below=of a] (ctx) {interview\_context\_\\snapshots\\session\_id (PK, FK)};
+\node[block,text width=3cm,left=1.2cm of ctx] (p) {practice\_tasks\\user\_id (FK)\\source\_session\_id (FK)};
+\node[block,text width=3cm,below=of p] (pa) {practice\_attempts\\task\_id (FK)};
+\node[block,text width=3cm,below=of u] (cv) {reviewed\_\\candidate\_contexts\\user\_id (PK, FK)};
+\draw[flow] (u) -- node[edge,above]{1 : N} (s);
+\draw[flow] (u) -- node[edge,right]{1 : 0..1} (cv);
+\draw[flow] (s) -- node[edge,right]{1 : N} (a);
+\draw[flow] (s.east) -- ++(0.65,0) |- node[edge,pos=0.8]{1 : 0..1} (ctx.east);
+\draw[flow] (u.west) -- ++(-0.55,0) |- node[edge,pos=0.75]{1 : N} (p.west);
+\draw[flow] (s.south west) -- node[edge,sloped,above]{1 : N} (p.north east);
+\draw[flow] (p) -- node[edge,right]{1 : N} (pa);
+\end{tikzpicture}
+\caption[Quan hệ dữ liệu phiên và bài luyện]{ERD rút gọn của nhóm phiên và bài luyện. PK là khóa chính, FK là khóa ngoại. Hình chỉ chọn các quan hệ phục vụ luồng chính; danh sách đầy đủ các bảng được trình bày ở Bảng~\ref{tab:database}. Câu hỏi/rubric được chụp bằng JSON nên không vẽ thành khóa ngoại tới câu hỏi quản trị.}
+\label{fig:erd}
+\end{figure}
+
+\subsection{Bản chụp và tính nhất quán}
+\code{questions_json} của phiên lưu nội dung, từ khóa, kỹ năng, độ khó, rubric và đáp án tham chiếu đã sử dụng. Bài luyện sao chụp câu hỏi từ phiên, không tra lại bản hiện tại của ngân hàng. Nhờ đó, sửa hoặc ngừng dùng câu hỏi không làm đổi cơ sở tính điểm của các bản ghi trước.
+
+Ngữ cảnh đã chụp có thể còn tồn tại trong phiên cũ sau khi người dùng xóa thông tin CV đã duyệt hiện tại. Thao tác xóa ngữ cảnh ứng viên không phải thao tác xóa toàn bộ lịch sử phỏng vấn; đây là điểm cần giải thích rõ khi tiếp tục phát triển chính sách lưu trữ.
+
+\section{Thiết kế thuật toán chấm điểm}
+\subsection{Điểm thành phần và công thức}
+Với transcript có nội dung, sáu điểm thành phần nằm trong khoảng 0--20. Rubric mặc định tính điểm cơ sở trên thang 100 như sau:
+\[
+Q_0 = \operatorname{round}\left[5(0.28F+0.22C+0.20L+0.15K+0.10S+0.05E),1\right].
+\]
+Trong đó $F$ là đúng trọng tâm, $C$ là mạch lạc, $L$ là trôi chảy, $K$ là từ khóa, $S$ là STAR và $E$ là diễn đạt. Khi admin chỉnh rubric, các hệ số được thay bằng trọng số hợp lệ của câu hỏi. Hai trường \code{content_score} và \code{structure_score} có lưu trong kết quả để hỗ trợ phân tích; chúng không phải hai trọng số độc lập bổ sung trong công thức mặc định.
+
+\begin{longtable}{L{3.3cm}L{1.8cm}L{9.2cm}}
+\caption[Rubric chấm điểm mặc định]{Sáu tiêu chí và dấu hiệu tính điểm trong rubric mặc định. Tên tiêu chí là cách diễn giải giao diện; phép tính vẫn là ước lượng từ transcript.}\label{tab:rubric}\\
+\toprule\textbf{Tiêu chí}&\textbf{Trọng số}&\textbf{Cơ sở tính}\\\midrule\endfirsthead
+\toprule\textbf{Tiêu chí}&\textbf{Trọng số}&\textbf{Cơ sở tính (tiếp)}\\\midrule\endhead
+Đúng trọng tâm & 28\% & Kết hợp điểm từ khóa, mức độ nội dung suy từ độ dài và ngưỡng số token.\\
+Mạch lạc & 22\% & Marker cấu trúc, số câu và ngưỡng độ dài transcript.\\
+Trôi chảy & 20\% & Từ đệm, tốc độ token/phút nếu có thời lượng; không có thời lượng thì dùng quy tắc văn bản.\\
+Từ khóa & 15\% & Tỷ lệ từ/cụm từ kỳ vọng xuất hiện, mỗi từ khóa chỉ tính hiện diện.\\
+STAR & 10\% & Marker tình huống/nhiệm vụ/hành động/kết quả với nhóm phù hợp; nhóm khác dùng mức cơ sở theo độ dài.\\
+Diễn đạt & 5\% & Marker giải thích/kinh nghiệm, độ trôi chảy và từ đệm; không phân tích cảm xúc giọng nói hoặc hình ảnh.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Kiểm soát liệt kê từ khóa và lặp nội dung}
+Sau khi tính $Q_0$, thuật toán áp dụng các giới hạn:
+\begin{itemize}
+\item Nếu số token giải thích còn lại sau khi bỏ từ khóa và marker nhỏ hơn 12, đồng thời câu hỏi có từ khóa kỳ vọng, điểm bị giới hạn tối đa 35.
+\item Nếu không thuộc trường hợp trên nhưng phát hiện lặp câu hoặc lặp token quá mức, điểm bị giới hạn tối đa 50.
+\item Transcript không có token trả điểm 0 khi gọi trực tiếp bộ chấm; ở API, câu trả lời chỉ có khoảng trắng bị từ chối từ bước kiểm tra đầu vào.
+\end{itemize}
+Việc đếm token, từ nối và nhịp nói không bảo đảm hiểu nội dung chuyên môn. Một câu sai kiến thức vẫn có thể chứa nhiều từ khóa; vì vậy cần kết hợp tự đối chiếu đáp án, nhận xét AI và đánh giá của người hướng dẫn.
+
+\subsection{Điểm phiên và bài luyện}
+Điểm phiên là trung bình cộng điểm các câu trả lời đã lưu, làm tròn một chữ số thập phân. Xếp loại gồm: dưới 50 cần cải thiện; từ 50 đến dưới 65 đạt cơ bản; từ 65 đến dưới 80 khá; từ 80 trở lên tốt. Tổng kết chỉ được tạo khi đủ câu.
+
+Bài luyện tính lại điểm mốc từ transcript ở chế độ văn bản, bỏ ảnh hưởng thời lượng nói. Tối đa ba câu có điểm mốc thấp nhất được chọn. Với điểm mốc $B$, mục tiêu hiện tại là:
+\[
+T = \max\{80,\min\{95,B+5\}\}.
+\]
+Theo công thức này, khi $B$ trên 95, mục tiêu có thể thấp hơn điểm mốc; đây là giới hạn của quy tắc giao bài hiện tại, cần hiệu chỉnh khi đánh giá trên dữ liệu thật.
+
+Khóa so sánh tiến bộ được tạo từ ID/phiên bản/nội dung câu hỏi, nhóm, từ khóa, kỹ năng, độ khó, vị trí, trình độ, rubric, phiên bản thuật toán và chế độ \code{text_only}. Đổi một yếu tố liên quan làm tách nhóm. Tiến bộ của một nhóm là điểm gần nhất trừ điểm mốc đầu tiên trong nhóm; số liệu này chỉ phản ánh bài tương đương trong hệ thống.
+
+\chapter{Cài đặt và triển khai}
+\section{Tổ chức mã nguồn}
+Backend và frontend được tách thành hai thư mục. Bảng~\ref{tab:modules} chỉ ra các tệp chính giúp đối chiếu mô tả báo cáo với cài đặt.
+\begin{longtable}{L{6.5cm}L{8.1cm}}
+\caption[Các mô-đun mã nguồn chính]{Các mô-đun chính và trách nhiệm của chúng. Đường dẫn tính từ thư mục gốc repository.}\label{tab:modules}\\
+\toprule\textbf{Tệp/thư mục}&\textbf{Trách nhiệm}\\\midrule\endfirsthead
+\toprule\textbf{Tệp/thư mục}&\textbf{Trách nhiệm (tiếp)}\\\midrule\endhead
+\code{backend/app/main.py} & API tài khoản, hồ sơ, CV, JD, phiên, thống kê và xuất báo cáo.\\
+\code{backend/app/feature_routes.py} & Ngữ cảnh ứng viên, bài luyện, quản trị câu hỏi.\\
+\code{backend/app/models.py}, \code{schemas.py}, \code{feature_schemas.py} & Mô hình dữ liệu và quy tắc kiểm tra request/response.\\
+\code{backend/app/auth.py} & Băm mật khẩu, ký/kiểm tra token, kiểm tra user/admin.\\
+\code{backend/app/database.py} & Nạp môi trường, kết nối và phiên làm việc database.\\
+\code{backend/app/services/evaluation.py}, \code{rubrics.py} & Thuật toán điểm và rubric mặc định.\\
+\code{backend/app/services/gemini.py}, \code{cv_parser.py} & Gọi Gemini và đọc văn bản CV.\\
+\code{backend/app/services/candidate_context.py}, \code{question_bank.py} & Đối chiếu CV/JD, bản chụp và quản lý ngân hàng.\\
+\code{backend/app/services/learning.py}, \code{report.py} & Giao bài, tiến bộ và hoàn tất báo cáo.\\
+\code{frontend/src/App.tsx} & Điều hướng, tài khoản và điều phối phiên phỏng vấn.\\
+\code{frontend/src/hooks/useSpeech.ts} & STT/TTS, dừng/phát lại và thời lượng.\\
+\code{frontend/src/components/} & Trang CV/JD, bài luyện, quản trị, camera và báo cáo.\\
+\code{backend/tests/}, \code{frontend/tests/} & Kiểm thử logic và hồi quy giao diện.\\
+\bottomrule
+\end{longtable}
+
+\section{Xác thực và phân quyền}
+Mật khẩu local được băm PBKDF2-HMAC-SHA256 với salt ngẫu nhiên và 120.000 vòng lặp. Backend tạo token gồm payload mã hóa Base64URL và chữ ký HMAC-SHA256, chứa user ID, email, vai trò và thời hạn. Đây là token ký theo cơ chế tự triển khai gồm hai phần, \textbf{không phải JWT chuẩn ba phần}.
+
+Frontend gửi token trong header \code{Authorization: Bearer <access_token>}. Backend dùng dependency để xác thực và kiểm tra quyền. Các truy vấn hồ sơ, JD, ngữ cảnh và bài luyện được ràng buộc theo user. Admin đầu tiên dùng \code{ADMIN_BOOTSTRAP_TOKEN}; bản ghi xác nhận một lần ngăn việc khởi tạo admin nhiều lần bằng luồng này. Cần gỡ mã bootstrap sau khi tạo tài khoản admin.
+
+Google OAuth chỉ hoạt động khi frontend và backend được cấu hình Client ID phù hợp. Hệ thống có kiểm soát bảo mật cơ bản, nhưng chưa được kiểm toán bảo mật đầy đủ; cần tiếp tục gia cố việc xác minh danh tính, quản lý token, giới hạn tần suất và vận hành khóa.
+
+\section{API và xử lý lỗi}
+Backend cung cấp OpenAPI tại \code{/docs}. Bảng dưới đây nhóm endpoint theo chức năng; các đường dẫn \code{\{id\}} đại diện cho định danh thật khi gọi API.
+\begin{longtable}{L{8.7cm}L{5.9cm}}
+\caption[Các API chính]{Các endpoint chính của backend. Ngoại trừ các API công khai như health và đăng ký/đăng nhập, API nghiệp vụ yêu cầu token; nhóm admin yêu cầu thêm vai trò admin.}\label{tab:api}\\
+\toprule\textbf{Phương thức và endpoint}&\textbf{Chức năng}\\\midrule\endfirsthead
+\toprule\textbf{Phương thức và endpoint}&\textbf{Chức năng (tiếp)}\\\midrule\endhead
+\code{GET /api/health} & Kiểm tra ứng dụng và cờ cấu hình Gemini.\\
+\code{POST /api/auth/register}, \code{/api/auth/login}, \code{/api/auth/google}; \code{GET /api/auth/me} & Đăng ký, đăng nhập và lấy tài khoản.\\
+\code{GET|PUT /api/profile} & Hồ sơ cá nhân.\\
+\code{GET|POST /api/job-descriptions}; \code{PUT|DELETE /api/job-descriptions/{id}} & JD của người dùng.\\
+\code{GET|POST /api/prepared-answers}; \code{PUT|DELETE /api/prepared-answers/{id}} & Câu trả lời đã chuẩn bị.\\
+\code{POST /api/cv/evaluate}; \code{POST /api/cv/prepare} & Đánh giá CV và tạo bản nháp cần duyệt.\\
+\code{GET|PUT|DELETE /api/candidate-context}; \code{GET /api/interview-context} & Ngữ cảnh đã duyệt và xem trước CV/JD.\\
+\code{GET /api/positions}; \code{GET /api/questions} & Vị trí và ngân hàng công khai cho người dùng.\\
+\code{GET|POST /api/sessions}; \code{GET /api/sessions/{id}}; \code{GET /api/sessions/{id}/progress} & Tạo, liệt kê, xem và khôi phục tiến độ.\\
+\code{GET /api/sessions/{id}/questions/{index}} & Lấy câu hỏi trong bản chụp phiên.\\
+\code{POST /api/sessions/{id}/answers/evaluate} & Lưu transcript và điểm câu trả lời.\\
+\code{POST /api/sessions/{id}/finalize} & Hoàn tất, lưu báo cáo và giao bài luyện.\\
+\code{GET /api/sessions/{id}/report}; \code{GET /api/sessions/{id}/export} & Xem hoặc xuất JSON/CSV/HTML.\\
+\code{POST /api/tts}; \code{GET /api/statistics} & Giọng đọc và thống kê theo quyền.\\
+\code{GET /api/learning/tasks}; \code{GET /api/learning/progress}; \code{POST /api/learning/tasks/{id}/attempts} & Bài luyện, lượt nộp và tiến bộ.\\
+\code{GET|POST /api/admin/questions}; \code{PUT /api/admin/questions/{id}}; \code{GET /api/admin/users} & Quản trị câu hỏi và danh sách user.\\
+\bottomrule
+\end{longtable}
+
+Các lỗi điển hình gồm 401 khi chưa xác thực, 403 khi thiếu quyền, 404 khi không tìm thấy dữ liệu trong phạm vi được truy cập, 409 khi chưa đủ điều kiện hoàn tất hoặc xung đột revision, 413 khi CV quá dung lượng và 422 khi đầu vào không hợp lệ. Từng endpoint có điều kiện cụ thể; không dùng một mã lỗi duy nhất cho mọi trường hợp.
+
+\section{Điều phối giọng nói và khôi phục phiên}
+Hook \code{useSpeech} quản lý lượt nhận dạng và phát âm thanh. Khi dừng ghi, thời điểm kết thúc được giữ lại; các sự kiện nhận dạng cuối vẫn được nhận trước khi chuyển sang xem transcript. Nếu trình duyệt không phát \code{onend}, có thời gian chờ dự phòng 1,5 giây. Lượt TTS có cơ chế hủy, giải phóng âm thanh/object URL và timeout tổng 90 giây để tránh treo trạng thái.
+
+Khi tải lại trang trong cùng tab, frontend đọc session ID theo khóa tài khoản trong \code{sessionStorage}, gọi API tiến độ và chuyển đến câu đầu tiên chưa gửi thành công. Người dùng cũng có thể mở phiên đang hoạt động từ lịch sử. Câu trả lời đang soạn chưa gửi không được khôi phục; khả năng này không được mô tả thành tự động lưu mọi nội dung.
+
+\section{Cài đặt ba chức năng mở rộng}
+\subsection{CV + JD}
+\code{/api/cv/prepare} đọc tệp tạm và trả kỹ năng/dự án. \code{PUT /api/candidate-context} yêu cầu xác nhận rõ ràng; backend không coi việc trích xuất thành công là đồng ý lưu. Xem trước ngữ cảnh và tạo phiên cùng dùng \code{resolve_context}, kiểm tra JD thuộc người dùng và giới hạn nội dung JD trong ngữ cảnh ở 12.000 ký tự, có cờ cho biết nếu đã cắt bớt.
+
+Hình~\ref{fig:screen-cv} và Hình~\ref{fig:screen-jd} là ảnh cắt vùng chức năng từ giao diện thật trong đợt kiểm thử ngày 14/11/2026. Dữ liệu gồm tài khoản demo, kỹ năng Python/FastAPI/SQL/Git và dự án API minh họa; không phải kết quả đo năng lực một ứng viên thật.
+\begin{figure}[p]
+\centering
+\includegraphics[width=9.8cm,height=17cm,keepaspectratio]{assets/duyet-cv.png}
+\caption[Giao diện duyệt thông tin CV]{Giao diện duyệt kỹ năng và dự án từ CV. Người dùng có thể sửa vị trí, từng kỹ năng và mô tả dự án, sau đó xác nhận trước khi lưu hoặc xóa thông tin đã duyệt. Ảnh chụp giao diện local với dữ liệu giả; đã cắt phần ngoài vùng chức năng để dễ đọc.}
+\label{fig:screen-cv}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=10.5cm,height=17cm,keepaspectratio]{assets/cv-jd.png}
+\caption[Giao diện kết nối CV và JD]{Giao diện chọn JD và sử dụng CV đã duyệt cho phiên phỏng vấn. Phần xem trước hiển thị từ khóa trùng và yêu cầu nên xác minh thêm; nhắc rõ thiếu bằng chứng trong hồ sơ không đồng nghĩa thiếu kỹ năng. Ảnh cắt từ giao diện local, dữ liệu công ty và ứng viên đều là minh họa.}
+\label{fig:screen-jd}
+\end{figure}
+
+\subsection{Bài luyện và tiến bộ}
+\code{create_learning_tasks} chuẩn hóa điểm mốc theo văn bản, xếp các câu từ thấp lên cao và chọn tối đa ba bài. Câu hỏi và rubric được sao chụp vào bài luyện. Khi nộp, backend kiểm tra quyền sở hữu bài, chấm bằng cùng chế độ, lưu \code{PracticeAttempt} và cập nhật trạng thái. Một bài đã đạt mục tiêu vẫn giữ trạng thái hoàn thành khi người dùng luyện tiếp.
+
+\code{learning_progress} nhóm các điểm theo khóa so sánh tương đương, trả điểm mốc, mới nhất, tốt nhất và chênh lệch. Giao diện không gộp các nhóm khác điều kiện thành một kết luận tiến bộ chung.
+\begin{figure}[p]
+\centering
+\includegraphics[width=8.4cm,height=16.5cm,keepaspectratio]{assets/bai-luyen.png}
+\caption[Giao diện nộp bài luyện]{Chi tiết bài luyện về SQL index. Giao diện hiển thị hướng dẫn, điểm mốc văn bản 56,3/100, mục tiêu 80/100 và lượt gần nhất 92,7/100 trong kịch bản demo. Các số này minh họa luồng lưu và chấm bài; không phải kết quả nghiên cứu hiệu quả học tập.}
+\label{fig:screen-task}
+\end{figure}
+\begin{figure}[p]
+\centering
+\includegraphics[width=9.2cm,height=16.5cm,keepaspectratio]{assets/tien-bo.png}
+\caption[Giao diện tiến bộ theo bài tương đương]{Tiến bộ được trình bày riêng theo từng câu hỏi và điều kiện tương đương. Mỗi nhóm có điểm mốc và lượt luyện để đối chiếu; không cộng gộp các câu khác nhau. Ảnh chụp local với dữ liệu giả ngày 14/11/2026, cắt vùng tiến bộ từ trang luyện tập.}
+\label{fig:screen-progress}
+\end{figure}
+
+\subsection{Quản trị câu hỏi}
+Câu hỏi mẫu trong \code{questions.py} dùng làm dữ liệu nạp ban đầu. Dữ liệu sử dụng sau đó nằm trong \code{managed_questions}; admin thao tác qua giao diện. Khi cập nhật, câu lệnh SQL ràng buộc đồng thời ID và revision. Nếu số dòng cập nhật khác một, backend trả 409 và yêu cầu tải lại. Ngừng dùng được biểu diễn bằng \code{is_active=false}, không phải xóa cứng bản ghi.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.47\textwidth}
+\vspace{0pt}
+\centering
+\includegraphics[width=\linewidth,height=16.5cm,keepaspectratio]{assets/quan-tri-noi-dung.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\vspace{0pt}
+\centering
+\includegraphics[width=\linewidth,height=16.5cm,keepaspectratio]{assets/quan-tri-rubric.png}
+\end{minipage}
+\caption[Giao diện quản trị câu hỏi và rubric]{Hai vùng của cùng trang quản trị: bên trái là nội dung, kỹ năng và đáp án tham chiếu; bên phải là trọng số rubric, trạng thái sử dụng và nút lưu. Câu hỏi số 11 là dữ liệu demo được thêm trong kiểm thử, không phải số lượng cố định của ngân hàng. Ảnh đã cắt từ giao diện local để làm rõ trường nhập.}
+\label{fig:screen-admin}
+\end{figure}
+\clearpage
+
+\section{Môi trường chạy và triển khai}
+\subsection{Chạy cục bộ}
+Cần Python từ 3.10, Node.js từ 20 và npm. Backend cài bằng \code{requirements.txt}; frontend dùng \code{npm ci}. Backend mặc định ở cổng 8000, frontend ở cổng 5173; Vite proxy \code{/api} sang backend. Khi chạy từ thư mục \code{backend}, SQLite mặc định lưu ở \code{backend/interview.db}.
+
+Chrome/Edge trên HTTPS hoặc localhost là môi trường thích hợp để thử micro; người dùng cần cấp quyền thiết bị. Không có API key vẫn chạy được ngân hàng, nhập văn bản và chấm heuristic. Lệnh chi tiết ở Phụ lục A.
+
+\subsection{Triển khai công khai}
+Workflow \code{.github/workflows/deploy-pages.yml} build frontend bằng Node.js 20 và triển khai GitHub Pages. Workflow chạy khi thay đổi \code{frontend/**} hoặc chính workflow trên nhánh main, hoặc khi kích hoạt thủ công. Sửa riêng README không tự chạy workflow theo bộ lọc hiện tại.
+
+Backend trên Render dùng thư mục gốc \code{backend}, lệnh cài \code{pip install -r requirements.txt} và lệnh chạy \code{uvicorn app.main:app --host 0.0.0.0 --port $PORT}. Database cần lưu trữ bền vững; SQLite trên filesystem tạm của hosting có thể mất dữ liệu khi triển khai lại. Chi tiết dịch vụ database được cấu hình bằng biến môi trường, không ghi mật khẩu vào mã nguồn.
+
+\begin{longtable}{L{6cm}L{8.6cm}}
+\caption[Biến môi trường cần cấu hình]{Các biến môi trường phục vụ triển khai. Biến frontend được đưa vào bản build, vì vậy API key dịch vụ phải nằm ở backend.}\label{tab:env}\\
+\toprule\textbf{Biến hoặc nhóm biến}&\textbf{Ý nghĩa và nơi đặt}\\\midrule\endfirsthead
+\toprule\textbf{Biến hoặc nhóm biến}&\textbf{Ý nghĩa và nơi đặt (tiếp)}\\\midrule\endhead
+\code{APP_ENV}, \code{APP_SECRET_KEY} & Backend: production và khóa ký ngẫu nhiên ít nhất 32 ký tự.\\
+\code{DATABASE_URL} & Backend: URL MySQL; không khai báo để dùng SQLite mặc định khi local.\\
+\code{CORS_ORIGINS} & Backend: origin frontend, ví dụ \url{https://hoanghoangsyzs.github.io}, không kèm đường dẫn repo.\\
+\code{AUTH_TOKEN_TTL_SECONDS} & Backend: thời hạn token, mặc định 86.400 giây.\\
+\code{ADMIN_BOOTSTRAP_TOKEN} & Backend: tạo admin đầu tiên một lần; gỡ sau khi dùng.\\
+\code{GEMINI_API_KEY}, \code{GEMINI_MODEL} & Backend: khóa và model được tài khoản cho phép sử dụng.\\
+\code{GEMINI_TIMEOUT_SECONDS}, \code{GEMINI_QUESTION_TIMEOUT_SECONDS} & Backend: mặc định 45 giây cho tác vụ thông thường, 20 giây cho tạo câu hỏi.\\
+\code{ELEVENLABS_API_KEY}, \code{ELEVENLABS_VOICE_ID}, \code{ELEVENLABS_MODEL_ID} & Backend: cấu hình TTS tùy chọn.\\
+\code{GOOGLE_CLIENT_ID}, \code{VITE_GOOGLE_CLIENT_ID} & Lần lượt backend/frontend: cấu hình Google OAuth tương ứng.\\
+\code{VITE_API_BASE_URL} & Frontend: \url{https://mo-phong-pv.onrender.com/api}; workflow hiện tại yêu cầu đặt biến này.\\
+\code{VITE_BASE_PATH} & Frontend: ghi đè đường dẫn build khi cần; trên Actions mặc định theo tên repo.\\
+\bottomrule
+\end{longtable}
+
+Ba chức năng mới không yêu cầu biến môi trường riêng. Backend tạo các bảng thiếu bằng \code{create_all} và có một số thao tác cập nhật cột; chưa có hệ thống migration có phiên bản đầy đủ. Cần sao lưu trước nâng cấp và triển khai frontend/backend tương thích. Báo cáo lịch sử không tự chấm lại hoặc được giao bài luyện hồi tố.
+
+\chapter{Kết quả và đánh giá}
+\section{Phạm vi và phương pháp kiểm chứng}
+Việc đánh giá được chia thành kiểm thử logic, kiểm thử hồi quy frontend, kiểm tra HTTP tích hợp và thử dịch vụ ngoài. Mỗi nhóm trả lời một câu hỏi khác nhau: chương trình có tuân thủ quy tắc không, giao diện có chuyển trạng thái đúng không, các API có phối hợp được không và dịch vụ thật có hoạt động trong môi trường cụ thể không.
+
+Trong lần chạy lại ngày 16/11/2026, backend dùng SQLite trong bộ nhớ, dữ liệu giả và lời gọi Gemini tắt/mock; frontend dùng Node test runner với môi trường giao diện/giọng nói mô phỏng. Không đưa thời gian chạy kiểm thử thành bằng chứng độ trễ API cho người dùng thật.
+
+\begin{longtable}{L{4.1cm}L{3.3cm}L{7.2cm}}
+\caption[Kết quả kiểm thử và giới hạn bằng chứng]{Kết quả kiểm chứng dự án và giới hạn suy luận. Kết quả kiểm thử tự động xác nhận các trường hợp được viết trong bộ kiểm thử, không xác nhận chất lượng ngữ nghĩa AI.}\label{tab:test-results}\\
+\toprule\textbf{Nhóm kiểm tra}&\textbf{Kết quả}&\textbf{Phạm vi và giới hạn}\\\midrule\endfirsthead
+\toprule\textbf{Nhóm kiểm tra}&\textbf{Kết quả}&\textbf{Phạm vi và giới hạn (tiếp)}\\\midrule\endhead
+Backend unittest, 16/11/2026 & 41/41 đạt. & Logic phiên, quyền, rubric, CV/JD, bài luyện và ngân hàng; SQLite bộ nhớ, AI mock.\\
+Frontend regression, 16/11/2026 & 24/24 đạt. & STT/TTS mô phỏng, khôi phục, mobile, bài luyện và admin; chưa chứng minh micro thật.\\
+Build TypeScript/Vite, 16/11/2026 & Đạt; build 43 mô-đun. & TypeScript không báo lỗi, Vite tạo bản build; không phải kiểm thử trình duyệt toàn diện.\\
+HTTP tích hợp, 14/11/2026 & 31 kiểm tra đạt. & Backend local với dữ liệu giả, không gọi AI; có kiểm tra lỗi quyền và bảo toàn dữ liệu cũ.\\
+MySQL & Kiểm thử kiểu dữ liệu đạt trong bộ backend. & Kiểm tra biên dịch DDL, không phải chạy migration trên MySQL thật.\\
+Dịch vụ AI và giọng nói & Có kiểm tra riêng trên website trước đó. & Không dùng để khẳng định chất lượng của mọi ngữ cảnh CV/JD; phần micro còn cần kiểm tra lại.\\
+\bottomrule
+\end{longtable}
+
+\section{Những lỗi đã được kiểm soát}
+\begin{longtable}{L{4.1cm}L{6.1cm}L{4.3cm}}
+\caption[Các trường hợp hồi quy quan trọng]{Các trường hợp hồi quy và hành vi hiện tại. Những giới hạn điểm là biện pháp heuristic, không phải cơ chế chống gian lận tuyệt đối.}\label{tab:regressions}\\
+\toprule\textbf{Tình huống}&\textbf{Hành vi yêu cầu và cài đặt}&\textbf{Bằng chứng}\\\midrule\endfirsthead
+\toprule\textbf{Tình huống}&\textbf{Hành vi yêu cầu và cài đặt (tiếp)}&\textbf{Bằng chứng}\\\midrule\endhead
+Tổng kết nhiều lần & Giữ báo cáo và thời điểm kết thúc, không gọi AI tổng kết lại. & Backend regression.\\
+Phiên thiếu câu & Từ chối hoàn tất bằng lỗi 409. & Backend regression.\\
+Transcript khoảng trắng & API từ chối; bộ chấm trực tiếp trả 0. & Validation và backend regression.\\
+Nhồi từ khóa/lặp câu & Giới hạn điểm theo quy tắc 35/50 và phản hồi yêu cầu giải thích. & Regression so sánh với đáp án tham chiếu.\\
+Dừng STT và sửa transcript & Chốt thời lượng, chuyển sang kiểm tra nội dung; có đường dự phòng khi thiếu sự kiện kết thúc. & Frontend mock tests.\\
+Hủy/phát lại TTS & Kết thúc promise cũ và giải phóng trạng thái. & Frontend mock tests.\\
+Tải lại/phiên mới/mobile & Khôi phục câu chưa gửi, cho tạo phiên mới, truy cập menu trên màn hình nhỏ. & Frontend regression.\\
+Sửa câu hỏi cũ & Giữ bản chụp phiên/bài luyện; revision cũ bị từ chối cập nhật. & Backend new-feature tests.\\
+Tổng kết giao bài lặp & Không nhân đôi bài ở luồng tổng kết lại. & Backend new-feature tests.\\
+Tiến bộ khác điều kiện & Tách nhóm khi đổi câu hỏi, revision hoặc độ khó. & Backend và frontend tests.\\
+\bottomrule
+\end{longtable}
+
+\section{Kết quả giao diện và tích hợp}
+Các hình ở Chương 4 chứng minh giao diện đã có luồng duyệt CV, xem trước CV/JD, nộp bài, theo dõi tiến bộ và quản trị câu hỏi. Tài khoản demo giúp kiểm tra đầy đủ trường nhập và trạng thái mà không sử dụng hồ sơ cá nhân thật. Số điểm 92,7 trong ví dụ bài luyện chỉ là một đầu ra của dữ liệu thử, không được dùng để kết luận người học cải thiện năng lực chuyên môn 36,4 điểm.
+
+Đợt kiểm tra HTTP đã ghi nhận 31 tình huống, gồm tạo tài khoản, từ chối user thường truy cập API admin, duyệt CV, dùng JD, tạo phiên, giao bài và cập nhật câu hỏi. Kiểm tra này xác nhận sự phối hợp ở môi trường thử; việc frontend hiển thị một nút hoặc API health trả thành công riêng lẻ không đủ chứng minh toàn bộ chuỗi AI hoạt động.
+
+Trong đợt thử website trước, Gemini tạo được câu hỏi và phản hồi; người dùng xác nhận nghe rõ giọng đọc. Bước nhận dạng micro gặp lỗi mạng của STT nên chưa kết luận được khả năng nhận dạng hoàn chỉnh trên thiết bị thật. Các luồng xử lý lỗi đã có kiểm thử mô phỏng, nhưng vẫn cần kiểm tra lại trên Chrome/Edge với quyền thiết bị và mạng phù hợp.
+
+\section{Ưu điểm và hạn chế}
+\subsection{Ưu điểm}
+Hệ thống kết nối chuẩn bị hồ sơ với phỏng vấn và luyện lại, thay vì chỉ hỏi đáp một lần. Hai cách nhập giọng nói/văn bản giúp duy trì luồng khi STT không khả dụng. Backend giữ điểm heuristic độc lập với nội dung Gemini, lưu bản chụp và kiểm soát quyền; các lỗi về hoàn tất phiên, timestamp và trạng thái giọng nói đã được đưa vào kiểm thử hồi quy.
+
+Ngân hàng quản trị và rubric theo câu hỏi giúp mở rộng dữ liệu mà không phải sửa mã cho mỗi câu. Bài luyện dùng cùng chế độ văn bản ở điểm mốc và lượt nộp, đồng thời tách điều kiện so sánh, giúp trình bày tiến bộ có cơ sở hơn trung bình của các phiên ngẫu nhiên.
+
+\subsection{Hạn chế}
+\begin{itemize}
+\item Điểm còn phụ thuộc độ dài, từ khóa và marker; chưa có bộ dữ liệu chấm bởi chuyên gia hay thước đo tương quan với giám khảo.
+\item CV/JD chủ yếu đối chiếu từ khóa; trích xuất cục bộ có thể bỏ sót hoặc hiểu thiếu ngữ cảnh. PDF scan chưa có OCR.
+\item STT phụ thuộc trình duyệt, thiết bị, mạng và môi trường âm thanh; chưa đo tỷ lệ lỗi từ trên bộ tiếng Việt chuẩn.
+\item Chưa có kiểm thử tải, độ trễ p95, kiểm toán bảo mật hoặc kiểm thử migration MySQL đầy đủ trên database thật.
+\item Cơ chế token tự triển khai, quản lý vòng đời dữ liệu và xử lý yêu cầu đồng thời cần gia cố trước khi mở rộng vận hành.
+\item Quy tắc chọn tối đa ba bài thấp nhất có thể giao bài dù điểm đã cao; công thức điểm mục tiêu cần hiệu chỉnh cho trường hợp điểm mốc trên 95.
+\item Ngữ cảnh phiên cũ còn giữ bản chụp sau khi xóa CV đã duyệt hiện tại; cần chính sách xóa/xuất dữ liệu toàn diện hơn.
+\end{itemize}
+
+\section{Quyền riêng tư và phạm vi xử lý dữ liệu}
+Ứng dụng không lưu tệp CV gốc hoặc toàn bộ văn bản CV thô vào database. Đánh giá CV gửi văn bản trích xuất tới Gemini; chuẩn bị CV chỉ lưu kỹ năng/dự án sau khi duyệt. Transcript, kết quả và bản chụp ngữ cảnh của phiên được lưu và có thể được gửi tới Gemini để nhận phản hồi.
+
+Camera chỉ dùng xem trước trên thiết bị; hệ thống không phân tích khuôn mặt/cảm xúc và không lưu tệp âm thanh/video. Nhận dạng giọng nói có thể sử dụng dịch vụ của nhà cung cấp trình duyệt. Nếu bật ElevenLabs, văn bản cần đọc được gửi đến dịch vụ đó. Các giới hạn này cần được thông báo cho người sử dụng; chỉ tải tài liệu có quyền xử lý và loại bỏ thông tin cá nhân không cần thiết.
+
+\chapter{Kết luận và hướng phát triển}
+\section{Kết luận}
+Đồ án đã xây dựng ứng dụng mô phỏng phỏng vấn xin việc bằng AI có tài khoản, hồ sơ/JD, tương tác giọng nói hoặc văn bản, chấm transcript, báo cáo và lịch sử. Ba chức năng mở rộng gồm CV + JD gắn với phiên, bài luyện và tiến bộ tương đương, cùng ngân hàng câu hỏi quản trị đã được cài đặt trong frontend, backend và database.
+
+Vai trò của AI được xác định cụ thể: dịch vụ STT/TTS hỗ trợ giao tiếp; Gemini tạo câu hỏi, nhận xét và phân tích CV; thuật toán quy tắc quyết định điểm phỏng vấn. Sự phân biệt này giúp báo cáo phản ánh đúng sản phẩm và tránh kết luận quá mức về khả năng hiểu chuyên môn của hệ thống.
+
+Kiểm thử tự động hiện tại cung cấp bằng chứng cho những hành vi quan trọng của phần mềm, nhưng không thay thế nghiên cứu chất lượng chấm điểm và hiệu quả học tập. Hệ thống phù hợp để trình diễn và luyện tập tham khảo; việc mở rộng sử dụng cần đi kèm đánh giá dữ liệu, bảo mật và vận hành.
+
+\section{Hướng phát triển theo mức ưu tiên}
+\begin{longtable}{L{1.5cm}L{5.2cm}L{7.8cm}}
+\caption[Hướng phát triển và cách đánh giá]{Các hướng phát triển chưa được coi là đã hoàn thành. Mỗi hướng gắn với cách kiểm chứng để tránh chỉ mở rộng giao diện mà thiếu đánh giá hiệu quả.}\label{tab:roadmap}\\
+\toprule\textbf{Ưu tiên}&\textbf{Nội dung}&\textbf{Cách đánh giá đề xuất}\\\midrule\endfirsthead
+\toprule\textbf{Ưu tiên}&\textbf{Nội dung}&\textbf{Cách đánh giá đề xuất (tiếp)}\\\midrule\endhead
+1 & Bộ chấm ngữ nghĩa và hiệu chỉnh rubric. & Thu thập câu trả lời được chuyên gia chấm; đo sai số, tương quan và độ bền trước nhồi từ khóa.\\
+1 & Kiểm tra STT/TTS trên thiết bị thật. & Thử Chrome/Edge, điều kiện mạng/tiếng ồn; ghi nhận lỗi nhận dạng, thời gian phản hồi và khả năng hồi phục.\\
+1 & Gia cố xác thực và lưu trữ. & Rà soát token/OAuth, giới hạn tần suất, bảo vệ khóa, TLS database, backup/restore và quyền dữ liệu.\\
+2 & Migration và xử lý đồng thời. & Migration có phiên bản, thử nâng cấp/khôi phục MySQL; kiểm tra nộp bài và tổng kết đồng thời.\\
+2 & Bài luyện thích ứng hơn. & Hiệu chỉnh mục tiêu ở điểm cao, tránh giao lặp không cần thiết; đánh giá trên chuỗi luyện có đối chứng.\\
+2 & Mở rộng CV/JD và ngân hàng có kiểm duyệt. & OCR, chuẩn hóa tên kỹ năng, kiểm tra nguồn câu hỏi và đáp án theo chuyên gia.\\
+3 & Hiệu năng và trải nghiệm sử dụng. & Đo độ trễ p95, tải đồng thời, khả năng truy cập và kiểm thử trình duyệt tự động toàn luồng.\\
+\bottomrule
+\end{longtable}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\begin{thebibliography}{9}
+\bibitem{source} Nguyễn Phan Phú Hoàng. \textit{Mã nguồn hệ thống mô phỏng phỏng vấn}. \url{https://github.com/hoanghoangsyzs/Mo_Phong_PV/}. Đối chiếu mã local ngày 16/11/2026.
+\bibitem{fastapi} FastAPI. \textit{Tài liệu chính thức}. \url{https://fastapi.tiangolo.com/}. Truy cập ngày 16/11/2026.
+\bibitem{react} React. \textit{Tài liệu chính thức}. \url{https://react.dev/}. Truy cập ngày 16/11/2026.
+\bibitem{vite} Vite. \textit{Getting Started}. \url{https://vite.dev/guide/}. Truy cập ngày 16/11/2026.
+\bibitem{sqlalchemy} SQLAlchemy. \textit{SQLAlchemy 2.0 Documentation}. \url{https://docs.sqlalchemy.org/en/20/}. Truy cập ngày 16/11/2026.
+\bibitem{speechapi} MDN Web Docs. \textit{Web Speech API}. \url{https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API}. Truy cập ngày 16/11/2026.
+\bibitem{gemini} Google. \textit{Gemini API Documentation}. \url{https://ai.google.dev/gemini-api/docs}. Truy cập ngày 16/11/2026.
+\bibitem{elevenlabs} ElevenLabs. \textit{Text to Speech}. \url{https://elevenlabs.io/docs/overview/capabilities/text-to-speech}. Truy cập ngày 16/11/2026.
+\end{thebibliography}
+
+\appendix
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{mainblue}}{\large PHỤ LỤC \thechapter}{8pt}{\LARGE}
+\chapter{Hướng dẫn chạy và kiểm thử}
+\section{Cài đặt backend và frontend}
+Tại thư mục gốc repository, mở PowerShell và chạy backend:
+\begin{lstlisting}[style=code]
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+\end{lstlisting}
+Mở terminal thứ hai tại thư mục gốc và chạy frontend:
+\begin{lstlisting}[style=code]
+cd frontend
+npm ci
+npm run dev
+\end{lstlisting}
+Truy cập \url{http://localhost:5173}; xem API tại \url{http://127.0.0.1:8000/docs}. Sau khi đã cài môi trường, trên Windows có thể dùng \code{start-all.bat} để mở hai tiến trình.
+
+\section{Chạy kiểm thử}
+Trong thư mục \code{backend}:
+\begin{lstlisting}[style=code]
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+\end{lstlisting}
+Trong thư mục \code{frontend}:
+\begin{lstlisting}[style=code]
+npm test
+npm run build
+\end{lstlisting}
+Bộ backend tự đặt cấu hình test, dùng database bộ nhớ và tắt Gemini. Không dùng khóa production trong kiểm thử tự động. Ba tệp \code{test_interview_regressions.py}, \code{test_project_fixes.py} và \code{test_new_features.py} chứa tổng cộng 41 bài kiểm thử; frontend có 24 trường hợp trong \code{interview-regressions.cjs}.
+
+\section{Xử lý lỗi thường gặp}
+\begin{itemize}
+\item Không gọi được backend: kiểm tra tiến trình Uvicorn, URL API và CORS; phân biệt lỗi HTTP với lỗi AI.
+\item Không nhận giọng nói: kiểm tra HTTPS/localhost, trình duyệt, quyền micro và mạng; có thể chuyển sang văn bản.
+\item Không nghe TTS: kiểm tra thiết bị âm thanh, cấu hình ElevenLabs và giọng đọc trình duyệt; thử thao tác phát lại.
+\item Không sinh được câu hỏi AI: kiểm tra khóa, model, timeout; ngân hàng đang hoạt động là phương án dự phòng.
+\item Health báo \code{gemini_enabled=true}: chỉ chứng minh có cấu hình khóa/model, chưa chứng minh gọi Gemini thành công.
+\item CV scan không đọc được: OCR trước hoặc dùng DOCX/TXT; hệ thống chưa tự OCR ảnh.
+\end{itemize}
+
+\chapter{Kịch bản trình diễn và cách đọc báo cáo}
+\section{Kịch bản trình diễn đề xuất}
+\begin{enumerate}
+\item Đăng nhập tài khoản demo, mở hồ sơ và tạo một JD về Backend Python API.
+\item Tải CV minh họa, trích kỹ năng/dự án; sửa và xác nhận để lưu. Chỉ ra rằng bản nháp chưa duyệt không tự được dùng.
+\item Mở Mock Interview, chọn JD và CV đã duyệt; giải thích từ khóa trùng và yêu cầu cần xác minh.
+\item Tạo phiên bằng ngân hàng để trình diễn không phụ thuộc dịch vụ; nếu có cấu hình AI thì thử thêm một phiên AI và kiểm tra nguồn câu hỏi.
+\item Trả lời một câu bằng giọng nói nếu STT hoạt động; cho thấy khả năng sửa transcript và nhập văn bản dự phòng.
+\item Thử câu rỗng và tổng kết thiếu câu để minh họa kiểm soát đầu vào. Trả lời đủ, tổng kết và gọi lại để đối chiếu báo cáo không thay đổi.
+\item Mở bài luyện, xem điểm mốc văn bản, nộp câu trả lời và chỉ ra nhóm tiến bộ tương đương.
+\item Dùng admin sửa một câu hỏi/rubric, ngừng dùng cho phiên mới; đối chiếu phiên cũ vẫn giữ bản chụp.
+\end{enumerate}
+
+\section{Hình, bảng và danh mục tự động}
+Mọi hình nội dung đều có chú thích mô tả ở phía dưới; tên ngắn của hình xuất hiện trong Danh mục hình ảnh. Mọi bảng có tiêu đề và mô tả ở phía trên; bảng dài lặp lại hàng đầu cột khi sang trang. Danh mục bảng được tạo riêng và có số trang tự động. Logo ở bìa là nhận diện trường, không phải hình phân tích được đánh số.
+
+Nguồn LaTeX kèm thư mục \code{assets} có đủ ảnh để biên dịch. Khi đưa lên Overleaf, chọn XeLaTeX, đặt \code{document.tex} làm main document và biên dịch ít nhất hai lần để cập nhật mục lục, danh mục hình, danh mục bảng và tham chiếu chéo. Nếu thiếu Times New Roman, mã tự dùng TeX Gyre Termes.
+
+\end{document}

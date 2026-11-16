@@ -5,6 +5,7 @@
 - **Website:** [Mô phỏng phỏng vấn](https://hoanghoangsyzs.github.io/Mo_Phong_PV/)
 - **Mã nguồn:** [hoanghoangsyzs/Mo_Phong_PV](https://github.com/hoanghoangsyzs/Mo_Phong_PV)
 - **Backend triển khai:** <https://mo-phong-pv.onrender.com>
+- **Báo cáo đồ án:** [Xem PDF](docs/BAO_CAO_DO_AN_AI.pdf) · [Mã LaTeX và hướng dẫn](docs/README.md)
 
 > Điểm số phục vụ luyện tập và tham khảo. Điểm phỏng vấn được tính bằng thuật toán dựa trên transcript; Gemini hỗ trợ tạo câu hỏi và phản hồi, không quyết định điểm phỏng vấn.
 

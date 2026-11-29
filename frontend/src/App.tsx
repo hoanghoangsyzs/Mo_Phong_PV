@@ -20,6 +20,7 @@ import {
   register as registerApi,
   finalizeSession,
 } from "./api/client";
+import { LandingPage } from "./components/LandingPage";
 import { InterviewContextPreview } from "./components/InterviewContextPreview";
 import { LearningPage } from "./components/LearningPage";
 import { QuestionAdminPage } from "./components/QuestionAdminPage";
@@ -324,8 +325,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+function AuthPage({ onAuthenticated, initialMode, onBack }: { onAuthenticated: (user: User) => void; initialMode: "login" | "register"; onBack: () => void }) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -418,6 +419,7 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (user: User) => void }
   return (
     <div className="auth-page">
       <section className="auth-card">
+        <button type="button" className="auth-home-link" onClick={onBack}>← Về trang chủ</button>
         <div className="brand auth-brand"><div className="brand-mark">AI</div><span>InterviewAI</span></div>
         <p className="eyebrow">Phân quyền user/admin</p>
         <h1>{mode === "login" ? "Đăng nhập hệ thống" : "Tạo tài khoản mới"}</h1>
@@ -455,6 +457,7 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(() => !getToken());
   const [authError, setAuthError] = useState("");
   const [authAttempt, setAuthAttempt] = useState(0);
+  const [authMode, setAuthMode] = useState<"login" | "register" | null>(null);
   const [positions, setPositions] = useState<string[]>([]);
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -660,7 +663,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthPage onAuthenticated={handleAuthenticated} />;
+    return authMode ? <AuthPage onAuthenticated={handleAuthenticated} initialMode={authMode} onBack={() => setAuthMode(null)} /> : <LandingPage onStart={setAuthMode} />;
   }
   const navigate = (page: Page) => {
     if (page !== "Mock Interview" && phase === "RECORDING") {

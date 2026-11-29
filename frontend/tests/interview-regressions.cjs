@@ -111,7 +111,7 @@ function appEnvironment() {
     fetchSessionProgress:async id=>{const s=sessions.find(s=>s.id===id);return {session:s,answered_indices:s.answered,next_question_index:[0,1].find(i=>!s.answered.includes(i))??null};},
     fetchReport:async()=>report,logout(){},fetchUsers:async()=>[],googleLogin(){},login(){},register(){}};
   const imports={'./api/client':api,'./hooks/useSpeech':{useSpeech:()=>speech}};
-  for(const name of ['Avatar','FinalReportView','JobDescriptionsPage','PreparedAnswersPage','ResumePage','StatusBadge','UserCamera','InterviewContextPreview','LearningPage','QuestionAdminPage']){
+  for(const name of ['LandingPage','Avatar','FinalReportView','JobDescriptionsPage','PreparedAnswersPage','ResumePage','StatusBadge','UserCamera','InterviewContextPreview','LearningPage','QuestionAdminPage']){
     const stub={ [name]:function(){} };Object.defineProperty(stub[name],'name',{value:name});imports['./components/'+name]=stub;
   }
   const globals={sessionStorage:saved,localStorage:storage(),window:{setInterval:()=>1,clearInterval(){},setTimeout,clearTimeout}};
@@ -144,7 +144,7 @@ test('mobile select reaches every page; logout removes selected report from UI',
   let shell=r.tree.type(r.tree.props);const select=nodes(shell).find(n=>n.props?.['aria-label']==='Điều hướng trang');
   assert.equal(nodes(select).filter(n=>n.type==='option').length,9);
   select.props.onChange({target:{value:'Account'}});await r.flush();named(r,'AccountPage').props.onLogout();await r.flush();
-  named(r,'AuthPage').props.onAuthenticated({...e.user,id:2});await r.flush();
+  named(r,'LandingPage').props.onStart('login');await r.flush();named(r,'AuthPage').props.onAuthenticated({...e.user,id:2});await r.flush();
   r.tree.props.onNavigate('Reports');await r.flush();assert.equal(named(r,'ReportsPage').props.selectedReport,null);r.unmount();
 });
 test('late interview response after logout cannot repopulate the session',async()=>{
@@ -152,7 +152,7 @@ test('late interview response after logout cannot repopulate the session',async(
   e.api.createSession=()=>new Promise(resolve=>release=resolve);
   const pending=button(r,'Bắt đầu mock interview').props.onClick();await r.flush();
   r.tree.props.onNavigate('Account');await r.flush();named(r,'AccountPage').props.onLogout();await r.flush();
-  release({id:99,total_questions:2});await pending;await r.flush();assert.ok(named(r,'AuthPage'));r.unmount();
+  release({id:99,total_questions:2});await pending;await r.flush();assert.ok(named(r,'LandingPage'));r.unmount();
 });
 test('stopped STT engine without onend has a bounded review fallback',()=>{
   const h=speechHarness();let ended=0;
@@ -254,7 +254,7 @@ test('question bank menu is admin-only and direct user navigation is denied',asy
 test('anonymous startup shows login without checking the server',async()=>{
   const e=appEnvironment(); let checks=0;
   e.api.getToken=()=>null; e.api.fetchMe=async()=>{checks++;return e.user;};
-  const r=e.mount();await r.flush();named(r,'AuthPage');assert.equal(checks,0);r.unmount();
+  const r=e.mount();await r.flush();named(r,'LandingPage').props.onStart('register');await r.flush();assert.equal(named(r,'AuthPage').props.initialMode,'register');assert.equal(checks,0);r.unmount();
 });
 test('retry restores the existing session after a temporary startup failure',async()=>{
   const e=appEnvironment();e.api.fetchMe=async()=>{throw Error('Máy chủ phản hồi chậm.');};

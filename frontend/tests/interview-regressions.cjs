@@ -20,7 +20,7 @@ function renderer(source, imports, globals = {}) {
       if (!previous || changed(previous.deps,deps)) { cells[i]={deps}; effects.push(() => {previous?.cleanup?.();cells[i].cleanup=fn();}); } },
   };
   const jsx = (type,props) => ({type,props:props??{}});
-  const context={exports:{},console,AbortController,URL,Date,setTimeout,clearTimeout,...globals,
+  const context={exports:{},console,Error,AbortController,URL,Date,setTimeout,clearTimeout,...globals,
     require(name) { if(name==='react') return hooks;
       if(name==='react/jsx-runtime') return {jsx,jsxs:jsx,Fragment:'fragment'};
       if(name in imports) return imports[name]; throw Error('Missing import '+name); }};
@@ -102,7 +102,7 @@ function appEnvironment() {
   const report={overview:{total_score:70,grade_label:'Khá'},session_info:{},per_question:[],closing_remarks:'Kết thúc'};
   const speech={sttSupported:true,ttsSupported:true,isSpeaking:false,speak:async()=>true,stopSpeaking(){},stopListening(){},
     startListening(onResult,onError,onEnd){this.onResult=onResult;this.onError=onError;this.onEnd=onEnd;return ()=>onEnd();},getRecordingDurationSec:()=>10};
-  const api={fetchMe:async()=>user,fetchPositions:async()=>['Backend Developer'],fetchSessions:async()=>sessions,
+  const api={getToken:()=>"test-token",fetchMe:async()=>user,fetchPositions:async()=>['Backend Developer'],fetchSessions:async()=>sessions,
     fetchStatistics:async()=>({}),fetchQuestionBank:async()=>({}),fetchJobDescriptions:async()=>[],
     createSession:async body=>{const s={...body,id:nextId++,total_questions:2,started_at:new Date().toISOString(),status:'active',answered:[]};sessions.push(s);return s;},
     fetchQuestion:async(id,index)=>({index,text:'Question '+index,group:'Kỹ thuật',total:2}),
@@ -249,4 +249,16 @@ test('question bank menu is admin-only and direct user navigation is denied',asy
   const e=appEnvironment(),r=e.mount();await r.flush();const shell=r.tree.type(r.tree.props);
   assert.ok(!text(shell).includes('Quản trị câu hỏi'));r.tree.props.onNavigate('Quản trị câu hỏi');await r.flush();assert.ok(text(r.tree).includes('Chỉ quản trị viên'));r.unmount();
   const a=appEnvironment();a.user.role='admin';const admin=a.mount();await admin.flush();assert.ok(text(admin.tree.type(admin.tree.props)).includes('Quản trị câu hỏi'));admin.unmount();
+});
+
+test('anonymous startup shows login without checking the server',async()=>{
+  const e=appEnvironment(); let checks=0;
+  e.api.getToken=()=>null; e.api.fetchMe=async()=>{checks++;return e.user;};
+  const r=e.mount();await r.flush();named(r,'AuthPage');assert.equal(checks,0);r.unmount();
+});
+test('retry restores the existing session after a temporary startup failure',async()=>{
+  const e=appEnvironment();e.api.fetchMe=async()=>{throw Error('Máy chủ phản hồi chậm.');};
+  const r=e.mount();await r.flush();assert.match(text(r.tree),/Máy chủ phản hồi chậm/);
+  e.api.fetchMe=async()=>e.user;button(r,'Thử lại').props.onClick();await r.flush();
+  assert.ok(button(r,'Bắt đầu mock interview'));r.unmount();
 });

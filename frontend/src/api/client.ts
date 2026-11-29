@@ -129,44 +129,53 @@ function formatApiError(body: string, status: number): string {
   return "Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại thông tin và thử lại.";
 }
 
+async function authRequest<T>(path: string, options: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(BASE + path, { ...options, signal: controller.signal });
+    return await json<T>(response);
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("Máy chủ phản hồi chậm. Vui lòng thử lại sau ít giây.");
+    if (error instanceof TypeError) throw new Error("Không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function register(body: { name: string; email: string; password: string; admin_bootstrap_token?: string }): Promise<AuthResponse> {
-  const data = await json<AuthResponse>(
-    await fetch(`${BASE}/auth/register`, {
+  const data = await authRequest<AuthResponse>("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    })
-  );
+  });
   setToken(data.access_token);
   return data;
 }
 
 export async function login(body: { email: string; password: string }): Promise<AuthResponse> {
-  const data = await json<AuthResponse>(
-    await fetch(`${BASE}/auth/login`, {
+  const data = await authRequest<AuthResponse>("/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    })
-  );
+  });
   setToken(data.access_token);
   return data;
 }
 
 export async function googleLogin(credential: string): Promise<AuthResponse> {
-  const data = await json<AuthResponse>(
-    await fetch(`${BASE}/auth/google`, {
+  const data = await authRequest<AuthResponse>("/auth/google", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ credential }),
-    })
-  );
+  });
   setToken(data.access_token);
   return data;
 }
 
 export async function fetchMe(): Promise<User> {
-  return json(await fetch(`${BASE}/auth/me`, { headers: authHeaders() }));
+  return authRequest<User>("/auth/me", { headers: authHeaders() });
 }
 
 export async function fetchUsers(): Promise<User[]> {

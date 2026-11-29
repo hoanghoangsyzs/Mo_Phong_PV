@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   createSession,
   fetchMe,
+  getToken,
   fetchJobDescriptions,
   evaluateAnswer,
   fetchPositions,
@@ -451,7 +452,9 @@ export default function App() {
 
   const [activePage, setActivePage] = useState<Page>("Mock Interview");
   const [user, setUser] = useState<User | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(() => !getToken());
+  const [authError, setAuthError] = useState("");
+  const [authAttempt, setAuthAttempt] = useState(0);
   const [positions, setPositions] = useState<string[]>([]);
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -495,14 +498,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!getToken()) return;
+    let active = true;
     fetchMe()
       .then((currentUser) => {
+        if (!active) return;
         setUser(currentUser);
         setName(currentUser.name);
         setAuthChecked(true);
       })
-      .catch(() => setAuthChecked(true));
-  }, []);
+      .catch((cause) => {
+        if (!active) return;
+        if (!getToken()) setAuthChecked(true);
+        else setAuthError(errorText(cause, "Không thể kiểm tra phiên đăng nhập."));
+      });
+    return () => { active = false; };
+  }, [authAttempt]);
 
   useEffect(() => {
     fetchPositions().then(setPositions).catch(() => setPositions(["Backend Developer", "Frontend Developer"]));
@@ -638,7 +649,14 @@ export default function App() {
     if (completed && run === runRef.current) setPhase("WAITING_ANSWER");
   }, [speech.speak]);
   if (!authChecked) {
-    return <div className="auth-page"><section className="auth-card"><h1>Đang kiểm tra phiên đăng nhập...</h1></section></div>;
+    return <div className="auth-page"><section className="auth-card">
+      <h1>{authError ? "Chưa thể mở lại phiên đăng nhập" : "Đang kiểm tra phiên đăng nhập..."}</h1>
+      {authError && <>
+        <p role="alert">{authError}</p>
+        <button onClick={() => { setAuthError(""); setAuthAttempt(value => value + 1); }}>Thử lại</button>
+        <button onClick={() => { logoutApi(); setAuthChecked(true); }}>Đăng nhập lại</button>
+      </>}
+    </section></div>;
   }
 
   if (!user) {

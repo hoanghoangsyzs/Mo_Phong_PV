@@ -1859,4 +1859,4 @@ summary { cursor: pointer; color: var(--blue); }
 @media (max-width: 820px) { .learning-layout { grid-template-columns: 1fr; } .learning-task-list { max-height: 320px; } }
 @media (max-width: 560px) { .rubric-editor-row { grid-template-columns: 1fr; } .progress-points li { grid-template-columns: 1fr 70px; } .progress-points li span { grid-column: 1 / -1; } }
 
-.auth-home-link { border: 0; background: transparent; color: #47745a; padding: 0; margin-bottom: 22px; cursor: pointer; font-weight: 600; }
+.auth-home-link { border: 0; background: transparent; color: #b5a4ff; padding: 0; margin-bottom: 22px; cursor: pointer; font-weight: 600; }
